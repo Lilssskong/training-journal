@@ -1,0 +1,84 @@
+'use strict';
+// Launch our own instance only. Do not query or modify the user's installed database.
+const assert=require('node:assert/strict');
+const fs=require('node:fs'), net=require('node:net'), path=require('node:path');
+const {spawn}=require('node:child_process');
+const {once}=require('node:events');
+const {setTimeout:sleep}=require('node:timers/promises');
+const {createHash}=require('node:crypto');
+const home=path.resolve(__dirname,'..');
+const fresh=fs.mkdtempSync(path.join(home,'.check-'));
+let server;
+async function test(){
+  const tcp=net.createServer();
+  tcp.listen(0,'127.0.0.1');await once(tcp,'listening');
+  const port=String(tcp.address().port);await new Promise(resolve=>tcp.close(resolve));
+  const base='http://127.0.0.1:'+port;
+  const request=async(route,body)=>{
+    const res=await fetch(base+route,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:{});
+    if(!res.ok)throw Error(route+' returned '+res.status);
+    return res.json();
+  };
+  const state=()=>request('/api/state');
+  const save=(kind,value)=>request('/api/save',{kind,value,rev:0});
+  const launch=async()=>{
+    server=spawn(process.execPath,['server.js'],{cwd:home,env:{...process.env,TRAIN_PORT:port,TRAIN_DATA:fresh,TRAIN_REPORTS:fresh},windowsHide:true,stdio:['ignore','ignore','inherit']});
+    for(let i=0;i<70;i++){
+      if(server.exitCode!==null)throw Error('Server exited unexpectedly');
+      if(fs.existsSync(path.join(fresh,'service.pid')) && Number(fs.readFileSync(path.join(fresh,'service.pid'),'utf8'))===server.pid){
+        assert.equal((await request('/api/health')).app,'training-log');return;
+      }
+      await sleep(100);
+    }
+    throw Error('Timed out starting the isolated test server');
+  };
+  await launch();
+  const s=await state();
+  assert.deepEqual(s.sessions,[]);assert.deepEqual(s.weights,[]);assert.deepEqual(s.schedule,[]);assert.equal(s.nextChoice,null);
+  assert.deepEqual(s.plans.map(x=>x.id).sort(),['back','chest','legs','legs-b','rest']);
+  assert.deepEqual(s.plans.map(({rev,...p})=>p),require('../presets.json'));
+  assert.ok(!s.reference.history.length && !s.reference.body);
+  const js=await (await fetch(base+'/planner.js')).text();assert.match(js,/planFromLast/);
+  const info=await request('/api/android-update');
+  const apk=Buffer.from(await (await fetch(base+'/download/training-journal.apk')).arrayBuffer());
+  assert.equal(apk.length,info.size);
+  assert.equal(createHash('sha256').update(apk).digest('hex'),info.sha256);
+  const {links}=await request('/api/connect');
+  if(links.length){
+    const link=links[0];assert.ok(link.qr.startsWith('data:image/png;base64,'));
+    const u=new URL(link.url),key=u.hash.slice(6);
+    assert.ok(/^[0-9a-f]{64}$/.test(key));assert.equal(u.port,port);
+    const req=(route,key)=>new Promise((resolve,reject)=>{
+      const r=require('node:http').request(base+route,{method:'GET',headers:{Host:u.host,...(key?{Cookie:'training='+key}:{})}},res=>{res.resume();resolve(res.statusCode)});
+      r.on('error',reject);r.end();
+    });
+    assert.equal(await req('/api/state'),401);
+    assert.equal(await req('/api/state',key),200);
+    assert.equal(await req('/api/connect',key),403);
+    console.log('PASS QR generation and LAN authorization via loopback');
+  }else console.log('SKIP LAN interface unavailable. Check on home Wi-Fi.');
+  const d='2020-01-01';
+  await save('weight',{id:d,kg:60,waistCm:80});
+  await save('choice',{id:'next',planId:'legs-b',token:'test-choice'});
+  await save('schedule',{id:d,planId:'legs-b'});
+  const target=s.plans.find(x=>x.id==='legs-b');
+  const e=target.exercises[0];
+  await save('session',{id:'demo',date:d,planId:target.id,name:target.name,choiceToken:'test-choice',scheduleKey:d,target,
+    note:'',feedback:{},exercises:[{name:e.name,unit:e.unit,countUnit:e.countUnit,machine:'',targetIndex:0,
+    sets:[{index:1,load:'',reps:3,rir:'',restSeconds:60}]}]});
+  await request('/api/report',{from:d,to:d,background:false});
+  const report=fs.readFileSync(path.join(fresh,'最新训练反馈.txt'),'utf8');
+  assert.ok(report.includes('3 轮') && report.includes('60 kg') && report.includes('80 cm') && report.includes('反馈：未填写'));
+  await stop();await launch();
+  const saved=await state();
+  assert.equal(saved.sessions.length,1);assert.equal(saved.weights.length,1);assert.equal(saved.plans.length,5);
+  assert.equal(saved.schedule[0].done,true);assert.equal(saved.nextChoice.token,saved.sessions[0].choiceToken);
+  console.log('PASS empty installation, templates, logging, report, restart, calendar and APK '+info.versionName);
+}
+async function stop(){
+  if(server && server.exitCode===null && server.signalCode===null){const done=once(server,'exit');server.kill();await done;}
+}
+test().finally(async()=>{
+  await stop();
+  if(path.dirname(fresh)===home && /^\.check-[a-z0-9]{6}$/i.test(path.basename(fresh)))fs.rmSync(fresh,{recursive:true,force:true,maxRetries:4});
+}).catch(err=>{console.error(err);process.exitCode=1});

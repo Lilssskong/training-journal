@@ -1,0 +1,16 @@
+{
+  "name": "personal-training-log",
+  "private": true,
+  "version": "1.19.0",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tools/check.cjs"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "jsqr": "1.4.0",
+    "qrcode": "^1.5.4"
+  }
+}

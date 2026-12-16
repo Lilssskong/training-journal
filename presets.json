@@ -1,0 +1,713 @@
+[
+  {
+    "id": "chest",
+    "name": "胸部训练",
+    "focus": "卧推、上斜推胸和侧平举",
+    "note": "示例组数可修改。开始前按自己的情况设置动作、重量和休息时间。",
+    "exercises": [
+      {
+        "name": "热身 · 弹力带外旋",
+        "unit": "自重",
+        "rest": "1 MIN",
+        "note": "轻阻力，按实际次数记录。",
+        "targets": [
+          {
+            "load": "",
+            "reps": "12"
+          }
+        ]
+      },
+      {
+        "name": "卧推热身",
+        "unit": "kg",
+        "rest": "2 MIN",
+        "note": "",
+        "targets": [
+          {
+            "load": "",
+            "reps": "8"
+          },
+          {
+            "load": "",
+            "reps": "5"
+          },
+          {
+            "load": "",
+            "reps": "2"
+          }
+        ]
+      },
+      {
+        "name": "平板杠铃卧推",
+        "unit": "kg",
+        "rest": "3 MIN",
+        "note": "",
+        "targets": [
+          {
+            "load": "",
+            "reps": "8"
+          },
+          {
+            "load": "",
+            "reps": "8"
+          },
+          {
+            "load": "",
+            "reps": "8"
+          }
+        ]
+      },
+      {
+        "name": "上斜器械推胸",
+        "unit": "kg",
+        "rest": "2 MIN",
+        "note": "",
+        "targets": [
+          {
+            "load": "",
+            "reps": "10"
+          },
+          {
+            "load": "",
+            "reps": "10"
+          }
+        ]
+      },
+      {
+        "name": "器械侧平举",
+        "unit": "kg",
+        "rest": "1.5 MIN",
+        "note": "",
+        "targets": [
+          {
+            "load": "",
+            "reps": "12"
+          },
+          {
+            "load": "",
+            "reps": "12"
+          }
+        ]
+      },
+      {
+        "name": "山羊挺身",
+        "unit": "kg",
+        "rest": "1.5 MIN",
+        "note": "记录额外负重，自重可填 0。",
+        "targets": [
+          {
+            "load": "",
+            "reps": "12"
+          },
+          {
+            "load": "",
+            "reps": "12"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "back",
+    "name": "背部训练",
+    "focus": "辅助引体、胸托划船和后肩",
+    "note": "示例组数可修改。开始前按自己的情况设置动作、重量和休息时间。",
+    "exercises": [
+      {
+        "name": "热身 · 弹力带拉开",
+        "unit": "自重",
+        "rest": "1 MIN",
+        "note": "轻阻力，按实际次数记录。",
+        "targets": [
+          {
+            "load": "",
+            "reps": "12"
+          }
+        ]
+      },
+      {
+        "name": "辅助引体热身",
+        "unit": "档",
+        "rest": "1.5 MIN",
+        "note": "",
+        "targets": [
+          {
+            "load": "",
+            "reps": "6"
+          }
+        ]
+      },
+      {
+        "name": "辅助引体",
+        "unit": "档",
+        "rest": "3 MIN",
+        "note": "按实际器械记录辅助档位。",
+        "targets": [
+          {
+            "load": "",
+            "reps": "6"
+          },
+          {
+            "load": "",
+            "reps": "6"
+          },
+          {
+            "load": "",
+            "reps": "6"
+          }
+        ]
+      },
+      {
+        "name": "胸托划船",
+        "unit": "kg",
+        "rest": "2 MIN",
+        "note": "",
+        "targets": [
+          {
+            "load": "",
+            "reps": "10"
+          },
+          {
+            "load": "",
+            "reps": "10"
+          }
+        ]
+      },
+      {
+        "name": "后侧飞鸟",
+        "unit": "kg",
+        "rest": "1.5 MIN",
+        "note": "",
+        "targets": [
+          {
+            "load": "",
+            "reps": "12"
+          },
+          {
+            "load": "",
+            "reps": "12"
+          }
+        ]
+      },
+      {
+        "name": "器械二头弯举",
+        "unit": "kg",
+        "rest": "1.5 MIN",
+        "note": "",
+        "targets": [
+          {
+            "load": "",
+            "reps": "12"
+          },
+          {
+            "load": "",
+            "reps": "12"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "legs",
+    "name": "腿 A · 力量增肌",
+    "phase": "strength",
+    "focus": "深蹲与臀腿力量训练",
+    "note": "示例组数可修改。开始前按自己的情况设置动作、重量和休息时间。",
+    "exercises": [
+      {
+        "name": "热身 · 单腿三向点地（每侧）",
+        "unit": "自重",
+        "rest": "1 MIN",
+        "note": "向前、外侧、后方各点一次算一轮，左右都做完记一组。",
+        "targets": [
+          {
+            "load": "",
+            "reps": "3"
+          },
+          {
+            "load": "",
+            "reps": "3"
+          }
+        ],
+        "countUnit": "轮"
+      },
+      {
+        "name": "深蹲热身",
+        "unit": "kg",
+        "rest": "2 MIN",
+        "note": "请按自己的正式组重量设置热身重量。",
+        "targets": [
+          {
+            "load": "",
+            "reps": "8"
+          },
+          {
+            "load": "",
+            "reps": "5"
+          }
+        ]
+      },
+      {
+        "name": "深蹲正式组",
+        "unit": "kg",
+        "rest": "3 MIN",
+        "note": "",
+        "targets": [
+          {
+            "load": "",
+            "reps": "6"
+          },
+          {
+            "load": "",
+            "reps": "6"
+          },
+          {
+            "load": "",
+            "reps": "6"
+          }
+        ]
+      },
+      {
+        "name": "坐姿腿弯举",
+        "unit": "磅",
+        "rest": "2 MIN",
+        "note": "按器械标示选择磅或 kg。",
+        "targets": [
+          {
+            "load": "",
+            "reps": "12"
+          },
+          {
+            "load": "",
+            "reps": "12"
+          }
+        ]
+      },
+      {
+        "name": "臀推",
+        "unit": "kg",
+        "rest": "2 MIN",
+        "note": "",
+        "targets": [
+          {
+            "load": "",
+            "reps": "10"
+          },
+          {
+            "load": "",
+            "reps": "10"
+          }
+        ]
+      },
+      {
+        "name": "器械髋外展",
+        "unit": "档",
+        "rest": "1.5 MIN",
+        "note": "",
+        "targets": [
+          {
+            "load": "",
+            "reps": "12"
+          },
+          {
+            "load": "",
+            "reps": "12"
+          }
+        ]
+      },
+      {
+        "name": "器械髋内收",
+        "unit": "档",
+        "rest": "1.5 MIN",
+        "note": "",
+        "targets": [
+          {
+            "load": "",
+            "reps": "12"
+          },
+          {
+            "load": "",
+            "reps": "12"
+          }
+        ]
+      },
+      {
+        "name": "提踵",
+        "unit": "kg",
+        "rest": "1.5 MIN",
+        "note": "",
+        "targets": [
+          {
+            "load": "",
+            "reps": "12"
+          },
+          {
+            "load": "",
+            "reps": "12"
+          }
+        ]
+      }
+    ],
+    "alternate": {
+      "name": "腿 A · 过渡训练",
+      "phase": "build-up",
+      "focus": "少量动作的过渡模板",
+      "note": "示例组数可修改。开始前按自己的情况设置动作、重量和休息时间。",
+      "exercises": [
+        {
+          "name": "热身 · 单腿三向点地（每侧）",
+          "unit": "自重",
+          "rest": "1 MIN",
+          "note": "向前、外侧、后方各点一次算一轮，左右都做完记一组。",
+          "targets": [
+            {
+              "load": "",
+              "reps": "3"
+            },
+            {
+              "load": "",
+              "reps": "3"
+            }
+          ],
+          "countUnit": "轮"
+        },
+        {
+          "name": "深蹲热身",
+          "unit": "kg",
+          "rest": "2 MIN",
+          "note": "请按自己的正式组重量设置热身重量。",
+          "targets": [
+            {
+              "load": "",
+              "reps": "8"
+            },
+            {
+              "load": "",
+              "reps": "5"
+            }
+          ]
+        },
+        {
+          "name": "深蹲正式组",
+          "unit": "kg",
+          "rest": "3 MIN",
+          "note": "",
+          "targets": [
+            {
+              "load": "",
+              "reps": "6"
+            },
+            {
+              "load": "",
+              "reps": "6"
+            }
+          ]
+        },
+        {
+          "name": "坐姿腿弯举",
+          "unit": "磅",
+          "rest": "2 MIN",
+          "note": "按器械标示选择磅或 kg。",
+          "targets": [
+            {
+              "load": "",
+              "reps": "12"
+            },
+            {
+              "load": "",
+              "reps": "12"
+            }
+          ]
+        },
+        {
+          "name": "自重提踵",
+          "unit": "自重",
+          "rest": "1 MIN",
+          "note": "",
+          "targets": [
+            {
+              "load": "",
+              "reps": "12"
+            },
+            {
+              "load": "",
+              "reps": "12"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "legs-b",
+    "name": "腿部功能性训练",
+    "phase": "stability",
+    "focus": "单腿稳定、侧向移动和躯干控制",
+    "note": "示例组数可修改。开始前按自己的情况设置动作、重量和休息时间。",
+    "exercises": [
+      {
+        "name": "热身 · 单腿三向点地（每侧）",
+        "unit": "自重",
+        "rest": "1 MIN",
+        "note": "向前、外侧、后方各点一次算一轮，左右都做完记一组。",
+        "targets": [
+          {
+            "load": "",
+            "reps": "3"
+          },
+          {
+            "load": "",
+            "reps": "3"
+          }
+        ],
+        "countUnit": "轮"
+      },
+      {
+        "name": "弹力带侧向行走（每侧）",
+        "unit": "自重",
+        "rest": "1 MIN",
+        "note": "两侧完成记一组。",
+        "targets": [
+          {
+            "load": "",
+            "reps": "10"
+          },
+          {
+            "load": "",
+            "reps": "10"
+          }
+        ],
+        "countUnit": "步"
+      },
+      {
+        "name": "深蹲热身",
+        "unit": "kg",
+        "rest": "2 MIN",
+        "note": "请按自己的正式组重量设置热身重量。",
+        "targets": [
+          {
+            "load": "",
+            "reps": "8"
+          },
+          {
+            "load": "",
+            "reps": "5"
+          }
+        ]
+      },
+      {
+        "name": "深蹲正式组",
+        "unit": "kg",
+        "rest": "3 MIN",
+        "note": "",
+        "targets": [
+          {
+            "load": "",
+            "reps": "8"
+          },
+          {
+            "load": "",
+            "reps": "8"
+          }
+        ]
+      },
+      {
+        "name": "扶持分腿蹲（每侧）",
+        "unit": "自重",
+        "rest": "2 MIN",
+        "note": "",
+        "targets": [
+          {
+            "load": "",
+            "reps": "8"
+          },
+          {
+            "load": "",
+            "reps": "8"
+          }
+        ]
+      },
+      {
+        "name": "侧弓步（每侧）",
+        "unit": "自重",
+        "rest": "2 MIN",
+        "note": "",
+        "targets": [
+          {
+            "load": "",
+            "reps": "8"
+          },
+          {
+            "load": "",
+            "reps": "8"
+          }
+        ]
+      },
+      {
+        "name": "坐姿腿弯举",
+        "unit": "磅",
+        "rest": "2 MIN",
+        "note": "按器械标示选择磅或 kg。",
+        "targets": [
+          {
+            "load": "",
+            "reps": "12"
+          },
+          {
+            "load": "",
+            "reps": "12"
+          }
+        ]
+      },
+      {
+        "name": "单腿提踵（每侧）",
+        "unit": "自重",
+        "rest": "1 MIN",
+        "note": "",
+        "targets": [
+          {
+            "load": "",
+            "reps": "12"
+          },
+          {
+            "load": "",
+            "reps": "12"
+          }
+        ]
+      },
+      {
+        "name": "鸟狗式（每侧）",
+        "unit": "自重",
+        "rest": "1 MIN",
+        "note": "对侧手脚伸展，每次停留 5 秒，记录每侧次数。",
+        "targets": [
+          {
+            "load": "",
+            "reps": "6"
+          },
+          {
+            "load": "",
+            "reps": "6"
+          }
+        ]
+      }
+    ],
+    "alternate": {
+      "name": "腿 B · 轻量训练",
+      "phase": "recovery",
+      "focus": "缩短版腿部训练",
+      "note": "示例组数可修改。开始前按自己的情况设置动作、重量和休息时间。",
+      "exercises": [
+        {
+          "name": "热身 · 单腿三向点地（每侧）",
+          "unit": "自重",
+          "rest": "1 MIN",
+          "note": "向前、外侧、后方各点一次算一轮，左右都做完记一组。",
+          "targets": [
+            {
+              "load": "",
+              "reps": "3"
+            },
+            {
+              "load": "",
+              "reps": "3"
+            }
+          ],
+          "countUnit": "轮"
+        },
+        {
+          "name": "深蹲热身",
+          "unit": "kg",
+          "rest": "2 MIN",
+          "note": "请按自己的正式组重量设置热身重量。",
+          "targets": [
+            {
+              "load": "",
+              "reps": "8"
+            },
+            {
+              "load": "",
+              "reps": "5"
+            }
+          ]
+        },
+        {
+          "name": "深蹲正式组",
+          "unit": "kg",
+          "rest": "3 MIN",
+          "note": "",
+          "targets": [
+            {
+              "load": "",
+              "reps": "6"
+            },
+            {
+              "load": "",
+              "reps": "6"
+            }
+          ]
+        },
+        {
+          "name": "坐姿腿弯举",
+          "unit": "磅",
+          "rest": "2 MIN",
+          "note": "按器械标示选择磅或 kg。",
+          "targets": [
+            {
+              "load": "",
+              "reps": "12"
+            },
+            {
+              "load": "",
+              "reps": "12"
+            }
+          ]
+        },
+        {
+          "name": "器械髋外展",
+          "unit": "档",
+          "rest": "1.5 MIN",
+          "note": "",
+          "targets": [
+            {
+              "load": "",
+              "reps": "12"
+            },
+            {
+              "load": "",
+              "reps": "12"
+            }
+          ]
+        },
+        {
+          "name": "自重提踵",
+          "unit": "自重",
+          "rest": "1 MIN",
+          "note": "",
+          "targets": [
+            {
+              "load": "",
+              "reps": "12"
+            },
+            {
+              "load": "",
+              "reps": "12"
+            }
+          ]
+        }
+      ]
+    }
+  },
+  {
+    "id": "rest",
+    "name": "休息日 · 爬坡走",
+    "focus": "休息或按情况记录有氧",
+    "note": "可只记录休息。爬坡走的坡度和速度按实际填写。",
+    "exercises": [],
+    "cardio": {
+      "name": "跑步机爬坡走",
+      "minutes": 15,
+      "details": "可修改时长、坡度和速度。"
+    }
+  }
+]
