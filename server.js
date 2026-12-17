@@ -9,6 +9,7 @@ const {DatabaseSync} = require('node:sqlite');
 const {plans,reference} = require('./seed');
 const port = Number(process.env.TRAIN_PORT || 8765);
 const dir = process.env.TRAIN_DATA || path.join(__dirname,'data');
+const updater = require('./desktop-update.cjs').createController(dir, port);
 fs.mkdirSync(dir,{recursive:true});
 const db = new DatabaseSync(path.join(dir,'training.sqlite'));
 db.exec(`PRAGMA journal_mode=WAL;
@@ -127,10 +128,23 @@ const server=http.createServer(async(req,res)=>{
       res.setHeader('Content-Disposition','attachment; filename="training-journal.apk"');
       res.end(fs.readFileSync(apk));return;
     }
+    if(local && req.method==='GET' && route==='/desktop.js'){
+      res.setHeader('Content-Type','text/javascript; charset=utf-8');
+      return res.end(fs.readFileSync(path.join(__dirname,'public','desktop.js')));
+    }
+    if(local && req.method==='GET' && route==='/'){
+      res.setHeader('Content-Type','text/html; charset=utf-8');
+      const html=fs.readFileSync(path.join(__dirname,'public','index.html'),'utf8');
+      return res.end(html.replace('</body>','<script defer src="/desktop.js"></script></body>'));
+    }
     if(req.method==='GET' && Object.hasOwn(files,route)){
       const [file,type]=files[route];res.setHeader('Content-Type',type+'; charset=utf-8');res.end(fs.readFileSync(path.join(__dirname,'public',file)));return;
     }
-    if(route==='/api/health' && req.method==='GET')return send(200,{app:'training-log',ok:true});
+    if(route==='/api/health' && req.method==='GET')return send(200,{app:'training-log',ok:true,...(local?updater.health():{})});
+    if(route==='/api/desktop-update' && local){
+      if(req.method==='POST'){await read(req);updater.check()}
+      if(req.method==='GET'||req.method==='POST')return send(200,updater.status());
+    }
     if(route==='/api/pair' && req.method==='POST'){
       if(!matchKey((await read(req)).key))fail(401,'配对链接无效，请在电脑上重新打开「连接手机」。');
       res.setHeader('Set-Cookie','training='+key+'; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000');
@@ -151,6 +165,7 @@ const server=http.createServer(async(req,res)=>{
       return send(200,{...state,waistOnly,local});
     }
     if(req.method==='POST' && route==='/api/report'){
+      updater.activity();
       const {from,to,background}=await read(req);
       check(dateOK(from) && dateOK(to) && from<=to && typeof background==='boolean');
       const report=buildReport(trainingState(),from,to,background);
@@ -162,6 +177,7 @@ const server=http.createServer(async(req,res)=>{
       return send(200,{ok:true});
     }
     if(req.method==='POST' && route==='/api/save'){
+      updater.activity();
       const {kind,value,rev}=await read(req);
       check(['plan','session','schedule','weight','choice'].includes(kind) && Number.isInteger(rev) && rev>=0);
       validate(kind,value);
@@ -188,5 +204,6 @@ const server=http.createServer(async(req,res)=>{
 server.listen(port,'0.0.0.0',()=>{
   fs.writeFileSync(path.join(dir,'service.pid'),String(process.pid));
   console.log('Training log ready on port '+port);
+  updater.start();
 });
 

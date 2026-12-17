@@ -36,7 +36,7 @@ async function test(){
   const s=await state();
   assert.deepEqual(s.sessions,[]);assert.deepEqual(s.weights,[]);assert.deepEqual(s.schedule,[]);assert.equal(s.nextChoice,null);
   assert.deepEqual(s.plans.map(x=>x.id).sort(),['back','chest','legs','legs-b','rest']);
-  assert.deepEqual(s.plans.map(({rev,...p})=>p),require('../presets.json'));
+  assert.deepEqual(s.plans.map(({rev,...p})=>p),require('../seed').plans);
   assert.ok(!s.reference.history.length && !s.reference.body);
   const js=await (await fetch(base+'/planner.js')).text();assert.match(js,/planFromLast/);
   const info=await request('/api/android-update');

@@ -189,3 +189,8 @@
 #restControls summary span { float:right; font-weight:400; color:var(--muted); font-size:13px; }
 #restControls .actions { margin-top:6px; gap:8px; flex-wrap:wrap; }
 #restControls .actions button { min-height:42px; padding:7px 11px; border:1px solid var(--line); border-radius:12px; }
+.desktop-updates { padding:0 6px; color:var(--muted); margin-top:-34px; line-height:1.5; }
+.desktop-updates small { font-size:12px; }
+.desktop-updates button { padding:4px; }
+@media(max-width:750px){.desktop-updates{grid-column:1/-1; margin:0; text-align:right}}
+@media(min-width:751px){aside:has(.desktop-updates){overflow-y:auto}}

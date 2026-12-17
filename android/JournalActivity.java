@@ -102,7 +102,7 @@ public final class JournalActivity extends Activity {
 
     @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] grants){
         super.onRequestPermissionsResult(code,permissions,grants);
-        if(code==NOTICE_REQUEST){updateRestView();return;}
+        if(code==NOTICE_REQUEST){RestReminder.refresh(this);updateRestView();return;}
         if(code!=CAMERA_REQUEST || pendingCamera==null)return;
         PermissionRequest request=pendingCamera;pendingCamera=null;
         if(grants.length>0 && grants[0]==android.content.pm.PackageManager.PERMISSION_GRANTED)

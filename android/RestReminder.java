@@ -21,6 +21,8 @@ public final class RestReminder extends BroadcastReceiver {
     static final String CHANNEL = "rest_finished_v1";
     static final String OPEN = "cn.training.journal.RETURN_REST";
     private static final int NOTICE = 401;
+    private static final int COUNTDOWN = 402;
+    private static final String TIMER_CHANNEL = "rest_countdown_v1";
     private static final long MAX_LATE_MS = 120000;
     private static final Handler handler = new Handler(Looper.getMainLooper());
     private static Runnable callback;
@@ -36,6 +38,11 @@ public final class RestReminder extends BroadcastReceiver {
         channel.setDescription("每组休息结束时在屏幕顶部提示，点按返回训练");
         channel.enableVibration(true);
         c.getSystemService(NotificationManager.class).createNotificationChannel(channel);
+        NotificationChannel active = new NotificationChannel(TIMER_CHANNEL, "组间休息倒计时", NotificationManager.IMPORTANCE_LOW);
+        active.setDescription("在通知栏显示剩余时间，点按回到训练");
+        active.setSound(null, null);
+        active.enableVibration(false);
+        c.getSystemService(NotificationManager.class).createNotificationChannel(active);
     }
     static String status(Context c) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
@@ -49,6 +56,7 @@ public final class RestReminder extends BroadcastReceiver {
         return PendingIntent.getBroadcast(c, 0, intent, PendingIntent.FLAG_IMMUTABLE);
     }
     private static void clearTimer(Context c) {
+        c.getSystemService(NotificationManager.class).cancel(COUNTDOWN);
         if (callback != null) handler.removeCallbacks(callback);
         callback = null;
         SharedPreferences p = state(c);
@@ -89,7 +97,30 @@ public final class RestReminder extends BroadcastReceiver {
         else if (due - SystemClock.elapsedRealtime() > 3600000) clearTimer(c);
         else arm(c, token, due);
     }
+    private static PendingIntent openTraining(Context c) {
+        Intent open = new Intent(c, JournalActivity.class).setAction(OPEN)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+        return PendingIntent.getActivity(c, NOTICE, open, PendingIntent.FLAG_IMMUTABLE);
+    }
+    private static void showCountdown(Context c, long due) {
+        NotificationManager nm = c.getSystemService(NotificationManager.class);
+        long remaining = due - SystemClock.elapsedRealtime();
+        if (remaining <= 0 || !nm.areNotificationsEnabled()) return;
+        SharedPreferences p = state(c);
+        int group = p.getInt("group", 0);
+        String label = group == 0 ? "测试提醒" : p.getString("exercise", "") + " · 第 " + group + " 组";
+        // System UI ticks this clock even when WebView and the app process are suspended.
+        Notification n = new Notification.Builder(c, TIMER_CHANNEL)
+            .setSmallIcon(R.drawable.ic_rest).setContentTitle("组间休息 · 剩余时间")
+            .setContentText(label).setCategory(Notification.CATEGORY_STOPWATCH)
+            .setVisibility(Notification.VISIBILITY_PRIVATE).setContentIntent(openTraining(c))
+            .setWhen(System.currentTimeMillis() + remaining).setShowWhen(true)
+            .setUsesChronometer(true).setChronometerCountDown(true)
+            .setOnlyAlertOnce(true).setOngoing(true).setTimeoutAfter(remaining).build();
+        try { nm.notify(COUNTDOWN, n); } catch (SecurityException revoked) { /* Permission changed. */ }
+    }
     private static void arm(Context c, String token, long due) {
+        showCountdown(c, due);
         AlarmManager manager = c.getSystemService(AlarmManager.class);
         PendingIntent pi = alarmIntent(c, token);
         // Also cover an awake phone when exact-alarm access is disabled or idle alarms are throttled.
@@ -118,9 +149,7 @@ public final class RestReminder extends BroadcastReceiver {
         clearTimer(c);
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         if (late > MAX_LATE_MS || !nm.areNotificationsEnabled()) return;
-        Intent open = new Intent(c, JournalActivity.class).setAction(OPEN)
-            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
-        PendingIntent tap = PendingIntent.getActivity(c, NOTICE, open, PendingIntent.FLAG_IMMUTABLE);
+        PendingIntent tap = openTraining(c);
         String text = group == 0 ? "测试提醒 · 点按返回训练手记" : exercise + " · 第 " + group + " 组休息结束，点按返回训练";
         Notification n = new Notification.Builder(c, CHANNEL)
             .setSmallIcon(R.drawable.ic_rest).setContentTitle("休息时间到了").setContentText(text)

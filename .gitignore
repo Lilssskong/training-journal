@@ -1,4 +1,6 @@
 data/
+.desktop-update/
+*.dpapi
 评估报告/
 node_modules/
 runtime/
