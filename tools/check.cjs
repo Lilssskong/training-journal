@@ -39,6 +39,27 @@ async function test(){
   assert.deepEqual(s.plans.map(({rev,...p})=>p),require('../seed').plans);
   assert.ok(!s.reference.history.length && !s.reference.body);
   const js=await (await fetch(base+'/planner.js')).text();assert.match(js,/planFromLast/);
+  const example=(date,load,planId='back')=>({
+    date,planId,name:'背部',note:'private',feedback:{note:'private'},
+    exercises:['辅助引体热身','辅助引体向上'].map(name=>({
+      name,unit:'档',machine:'private',sets:[{load,reps:5,rir:0}]
+    }))
+  });
+  const records=[example('2025-01-03',4),example('2025-01-02',3,'other'),example('2025-01-01',5)];
+  records.push({date:'2025-01-03',cardio:{name:'爬坡',minutes:10,inclinePct:6,speedKmh:4.5,details:'private'}});
+  const sandbox={actions:{},document:{addEventListener(){}},boot(){},allSessions:()=>records};
+  for(const file of ['planner','report','assessment']){
+    const source=await (await fetch(base+'/'+file+'.js')).text();
+    require('node:vm').runInNewContext(source,sandbox);
+  }
+  const card=sandbox.dailyCardData('2025-01-03');
+  assert.equal(card.stats[0][0],1);assert.equal(card.stats[2][0],1);
+  assert.match(card.insights[0],/末组余力 0 次/);
+  assert.match(card.insights[1],/最低辅助量减少 1 档/);
+  assert.match(card.rows[1][1][0],/坡度 6%.*4.5 km\/h/);
+  assert.ok(!JSON.stringify(card).includes('private'));
+  assert.throws(()=>sandbox.dailyCardData('2025-01-04'),/已保存/);
+  console.log('PASS daily card, previous matching plan, assisted load, cardio, privacy and empty day');
   const info=await request('/api/android-update');
   const apk=Buffer.from(await (await fetch(base+'/download/training-journal.apk')).arrayBuffer());
   assert.equal(apk.length,info.size);

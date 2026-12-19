@@ -91,7 +91,7 @@ function home(){
   (p?'<section class="hero"><div class="copy"><span class="kicker">'+(saved?'训练已暂停':'下次训练')+' &nbsp; / &nbsp; '+p.exercises.length+' 个动作</span><h2>'+esc(p.name)+'</h2><p>'+esc(p.focus)+'</p>'+transition+'<div class="actions">'+(saved?btn('resume','继续训练','btn lime'):btn('start',icon('plus')+(p.id==='rest'?'记录休息':'开始训练'),'btn lime',p.id)+btn('switchNext','更换方案','ghost'))+'</div></div><div class="art" aria-hidden="true"><div class="shaft"></div><div class="plate rear"></div><div class="plate"><b>20 KG</b></div></div></section>':
     '<section class="card"><div class="headrow"><h2>选择下次训练方案</h2></div><div class="choices">'+choiceButtons()+'</div></section>')+
   (d&&!saved?'<div class="note row"><span>本设备有未提交的记录 · '+esc(d.name)+'</span>'+btn('resume','继续填写 →','link')+'</div>':'')+
-  morningWeightCard()+
+  dailyShareEntry()+morningWeightCard()+
   (p?'<div class="dashboard"><section class="card"><div class="headrow"><h2>本次训练目标</h2>'+(saved&&!saved.target?btn('resume','继续填写','tiny'):btn('planDetail','查看计划 →','tiny',p.id))+'</div>'+
     (p.exercises.map((e,i)=>'<button type="button" class="listrow historyrow" data-act="homeExercise" data-id="'+i+'">'+exerciseMark(e.name)+exerciseListCopy(e,e)+'<span class="tag">'+e.targets.length+' 组</span><span>›</span></button>').join('')+cardioSummary(p.cardio)||'<p class="empty">记录恢复情况和身体感受。</p>')+
   lastWorkoutPanel(p)+'</section>'+monthCalendar(true)+'</div>':monthCalendar(true))+
@@ -264,6 +264,7 @@ function sessionDetail(s){
   const first=s.exercises.findIndex(e=>e.sets.length>0&&!e.name.includes('热身'));
   const target=s.target;
   return heading(s.date,s.name,btn('nav','返回历史','ghost','history'))+
+    dailyShareEntry(s.date)+
     `<section class="card journal-detail"><div class="session-bar">${disc(s.planId)}<strong>${esc(sessionFacts(s))}</strong>${btn('editSession','编辑记录','tiny',s.id)}</div>
     ${s.exercises.map((e,i)=>recordedExercise(e,i===(first>=0?first:0))).join('')}
     ${cardioSummary(s.cardio,'已记录有氧')}</section>

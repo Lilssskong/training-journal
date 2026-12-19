@@ -15,19 +15,26 @@ public final class UpdateFileProvider extends ContentProvider {
     static final String MIME = "application/vnd.android.package-archive";
 
     @Override public boolean onCreate() { return true; }
-    @Override public String getType(Uri uri) { return URI.equals(uri) ? MIME : null; }
+    private boolean isCard(Uri uri) {
+        return uri != null && uri.toString().matches("content://cn[.]training[.]journal[.]updates/cards/[a-f0-9]{32}[.]png");
+    }
+    private File file(Uri uri) {
+        if (URI.equals(uri)) return JournalUpdates.readyFile(getContext());
+        if (isCard(uri)) return new File(new File(getContext().getCacheDir(),"cards"),uri.getLastPathSegment());
+        throw new IllegalArgumentException();
+    }
+    @Override public String getType(Uri uri) { return URI.equals(uri) ? MIME : isCard(uri) ? "image/png" : null; }
     @Override public ParcelFileDescriptor openFile(Uri uri, String mode) throws FileNotFoundException {
-        if (!URI.equals(uri) || !"r".equals(mode)) throw new FileNotFoundException();
-        return ParcelFileDescriptor.open(JournalUpdates.readyFile(getContext()), ParcelFileDescriptor.MODE_READ_ONLY);
+        if (getType(uri)==null || !"r".equals(mode)) throw new FileNotFoundException();
+        return ParcelFileDescriptor.open(file(uri), ParcelFileDescriptor.MODE_READ_ONLY);
     }
     @Override public Cursor query(Uri uri, String[] projection, String where, String[] args, String order) {
-        if (!URI.equals(uri)) throw new IllegalArgumentException();
+        File file = file(uri);
         String[] columns = projection == null ? new String[]{OpenableColumns.DISPLAY_NAME,OpenableColumns.SIZE} : projection;
         MatrixCursor cursor = new MatrixCursor(columns);
-        File file = JournalUpdates.readyFile(getContext());
         MatrixCursor.RowBuilder row = cursor.newRow();
         for (String name : columns) {
-            if (OpenableColumns.DISPLAY_NAME.equals(name)) row.add("training-journal.apk");
+            if (OpenableColumns.DISPLAY_NAME.equals(name)) row.add(URI.equals(uri) ? "training-journal.apk" : file.getName());
             else if (OpenableColumns.SIZE.equals(name)) row.add(file.length());
             else row.add(null);
         }

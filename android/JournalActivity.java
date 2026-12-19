@@ -31,6 +31,7 @@ public final class JournalActivity extends Activity {
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
     private static final int CAMERA_REQUEST=21;
     private static final int NOTICE_REQUEST=23;
+    private static final int SAVE_CARD=24;
     private final AtomicBoolean returnToRest = new AtomicBoolean();
     private PermissionRequest pendingCamera;
     private WebView web;
@@ -215,6 +216,22 @@ public final class JournalActivity extends Activity {
 
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
+        if(request==SAVE_CARD){
+            String name=prefs.getString("exportCard",null);
+            prefs.edit().remove("exportCard").apply();
+            if(result==RESULT_OK && name!=null && name.matches("[a-f0-9]{32}[.]png") && data!=null && data.getData()!=null){
+                Uri dest=data.getData();
+                worker.execute(()->{
+                    try(InputStream in=new FileInputStream(new File(new File(getCacheDir(),"cards"),name));
+                        OutputStream out=getContentResolver().openOutputStream(dest,"w")){
+                        if(out==null)throw new IOException();
+                        byte[] buf=new byte[16384];int n;
+                        while((n=in.read(buf))!=-1)out.write(buf,0,n);
+                    }catch(Exception e){cardMessage("保存图片失败，请重试");return;}
+                    cardMessage("训练图片已保存");
+                });
+            }
+        }
         if (request == UPDATE_PERMISSION && getPackageManager().canRequestPackageInstalls()) installDownloaded();
     }
     private boolean askNotifications(){
@@ -244,7 +261,48 @@ public final class JournalActivity extends Activity {
             catch(Exception ignored){Toast.makeText(this,"请在系统设置中打开训练手记的提醒权限",Toast.LENGTH_LONG).show();}
         }
     }
+    private void cardMessage(String text){
+        runOnUiThread(()->{if(!isDestroyed())Toast.makeText(this,text,Toast.LENGTH_SHORT).show();});
+    }
+    private void sendCard(String file,String action){
+        if(isDestroyed()||isFinishing())return;
+        try{
+            if("save".equals(action)){
+                prefs.edit().putString("exportCard",file).apply();
+                Intent save=new Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType("image/png").putExtra(Intent.EXTRA_TITLE,"训练手记-"+file.substring(0,8)+".png");
+                startActivityForResult(save,SAVE_CARD);return;
+            }
+            Uri uri=Uri.parse("content://cn.training.journal.updates/cards/"+file);
+            Intent share=new Intent(Intent.ACTION_SEND).setType("image/png")
+                .putExtra(Intent.EXTRA_STREAM,uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            share.setClipData(ClipData.newUri(getContentResolver(),"训练手记",uri));
+            if("wechat".equals(action)){
+                try{startActivity(new Intent(share).setPackage("com.tencent.mm"));return;}
+                catch(android.content.ActivityNotFoundException | SecurityException e){cardMessage("未能打开微信，请选择其他应用或保存图片");}
+            }
+            startActivity(Intent.createChooser(share,"分享训练图片"));
+        }catch(Exception e){cardMessage("无法打开系统分享或保存界面，请重试");}
+    }
     public final class Phone {
+        @JavascriptInterface public void shareWorkoutImage(String base64,String action){
+            if(base64==null || base64.length()>12000000 || !Arrays.asList("wechat","share","save").contains(action)){
+                cardMessage("图片过大或无法识别");return;
+            }
+            worker.execute(()->{
+                try{
+                    byte[] png=android.util.Base64.decode(base64,android.util.Base64.DEFAULT);
+                    if(png.length<24 || png[0]!=(byte)137 || png[1]!=80 || png[2]!=78 || png[3]!=71)throw new IOException();
+                    File dir=new File(getCacheDir(),"cards");
+                    if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException();
+                    File[] old=dir.listFiles();
+                    if(old!=null)for(File f:old)if(System.currentTimeMillis()-f.lastModified()>86400000L)f.delete();
+                    String name=java.util.UUID.randomUUID().toString().replace("-","")+".png";
+                    try(FileOutputStream stream=new FileOutputStream(new File(dir,name))){stream.write(png);}
+                    runOnUiThread(()->sendCard(name,action));
+                }catch(Exception e){cardMessage("生成分享图片失败，请重试");}
+            });
+        }
         @JavascriptInterface public boolean consumeRestOpen(){return returnToRest.getAndSet(false);}
         @JavascriptInterface public String restStatus(){return RestReminder.status(JournalActivity.this);}
         @JavascriptInterface public void restSettings(boolean exact){runOnUiThread(()->reminderSettings(exact));}
