@@ -89,6 +89,26 @@ function mergeExercises(base,entries){
   }
   return result;
 }
+function ellipticalMinutes(plan,actual){
+  const work=Number(actual.minutes)-Number(actual.warmupMin||0)-Number(actual.cooldownMin||0);
+  return work+Number(plan.warmupMin||0)+Number(plan.cooldownMin||0);
+}
+function planForDate(template,sessions,day){
+  const last=lastSessionFor(sessions,template.id,day);
+  const plan=planFromLast(template,last);
+  if(!/椭圆/.test(template.cardio?.name)||plan===template)return plan;
+  // A skipped session or treadmill substitution must not reset the elliptical.
+  const previous=lastSessionFor(sessions.filter(s=>s.cardio?.name===template.cardio.name),template.id,day);
+  if(previous&&previous.target?.rev===template.rev){
+    const c=previous.cardio,p=plan.cardio;
+    p.minutes=Math.max(Number(p.minutes),ellipticalMinutes(p,c));
+    if(c.resistance!=null&&c.resistance!=='')p.resistance=c.resistance;
+    if(c.cadence!=null&&c.cadence!==''){
+      p.cadence=c.cadence;p.cadenceUnit=c.cadenceUnit||'RPM';
+    }
+  }
+  return plan;
+}
 function planFromLast(template,last){
   if(!last)return template;
   // Explicit changes, including removed movements and deloads, take priority.
@@ -102,6 +122,10 @@ function planFromLast(template,last){
     const cardio={...template.cardio};
     for(const prior of [snapshot?.cardio,last.cardio]){
       if(prior?.name!==cardio.name)continue;
+      if(/椭圆/.test(cardio.name)){
+        cardio.minutes=Math.max(Number(cardio.minutes),ellipticalMinutes(cardio,prior));
+        continue;
+      }
       cardio.minutes=Math.max(Number(cardio.minutes),Number(prior.minutes));
       // Keep the actual treadmill settings paired when speed and grade trade off.
       const settings=['inclinePct','speedKmh'].filter(key=>prior[key]!=null && prior[key]!=='');
@@ -116,7 +140,7 @@ function planFromLast(template,last){
 function currentProgram(state,asOf){
   const templates=state.planTemplates||state.plans,base=state.scheduleBase||state.schedule;
   return {...state,planTemplates:templates,scheduleBase:base,
-    plans:templates.map(p=>planFromLast(p,lastSessionFor(state.sessions,p.id,asOf))),
+    plans:templates.map(p=>planForDate(p,state.sessions,asOf)),
     schedule:scheduleFor(base,state.sessions,asOf)};
 }
 if(typeof module!=='undefined')module.exports={currentProgram,scheduleFor,planFromLast};

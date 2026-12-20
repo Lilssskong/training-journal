@@ -36,6 +36,19 @@ const dateOK = v => /^\d{4}-\d{2}-\d{2}$/.test(v) && Number.isFinite(Date.parse(
 const range = (v,lo,hi) => (typeof v==='string'||typeof v==='number') && /^\d+(\.\d+)?$/.test(v) && Number(v)>=lo && Number(v)<=hi;
 const optional = (v,lo,hi) => v==='' || range(v,lo,hi);
 const units = ['kg','磅','档','自重'];
+function validateCardio(c,allowAlternative){
+  check(c&&named(c.name)&&range(c.minutes,1,600)&&Number.isInteger(Number(c.minutes))&&string(c.details,300));
+  for(const [key,max] of Object.entries({inclinePct:100,speedKmh:100,resistance:999,cadence:500,rpe:10,avgHr:250,warmupMin:600,cooldownMin:600})){
+    check(optional(c[key]??'',0,max));
+  }
+  for(const key of ['warmupMin','cooldownMin','avgHr'])if(c[key]!=null&&c[key]!=='')check(Number.isInteger(+c[key]));
+  check((c.avgHr==null||c.avgHr===''||+c.avgHr>0)&&(!c.cadenceUnit||['RPM','SPM'].includes(c.cadenceUnit)));
+  check(Number(c.warmupMin||0)+Number(c.cooldownMin||0)<=Number(c.minutes));
+  if(c.alternative!=null){
+    check(allowAlternative&&/椭圆/.test(c.name)&&!/椭圆/.test(c.alternative.name));
+    validateCardio(c.alternative,false);
+  }
+}
 function validate(kind,v) {
   check(v && idOK(v.id));
   if(kind==='choice'){
@@ -56,8 +69,7 @@ function validate(kind,v) {
   if (kind==='schedule') {check(dateOK(v.id) && (v.scheduledFor==null || dateOK(v.scheduledFor)) && idOK(v.planId) && db.prepare("SELECT 1 FROM entry WHERE kind='plan' AND id=?").get(v.planId));return;}
   check(named(v.name) && string(v.note) && Array.isArray(v.exercises) && v.exercises.length<=40);
   for(const e of v.exercises)check(e && (e.countUnit==null || ['次','秒','步','轮'].includes(e.countUnit)));
-  if(v.cardio!=null)check(named(v.cardio.name) && range(v.cardio.minutes,1,600) && Number.isInteger(Number(v.cardio.minutes)) && string(v.cardio.details,300) &&
-    optional(v.cardio.inclinePct??'',0,100) && optional(v.cardio.speedKmh??'',0,100));
+  if(v.cardio!=null)validateCardio(v.cardio,kind==='plan');
   if(kind==='plan') {
     if(v.phase!=null)check(idOK(v.phase));
     if(v.alternate!=null){

@@ -16,6 +16,7 @@ const exerciseLibrary = [
 
 // Front and side views use the same 24-unit grid.
 const trainingGlyphs = {
+  elliptical:'M10 4a2 2 0 1 0 4 0 2 2 0 0 0-4 0 M11 7l-3 6 5 2-1 5 M10 9l6 2 2-4 M8 13l-4 5 M3 18h5 M10 20h6 M18 5l-2 15h5 M4 22h17',
   birdDog: 'M7 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0 M1 11h14l7-2 M8 11v8H6 M14 11v7h6 M4 21h16',
   bandPull: 'M14 4a2 2 0 1 1-4 0 2 2 0 0 1 4 0 M2 9h20M2 7v5m20-5v5M3 12h18M9 9l1 12h4l1-12 M7 5H3l2-2M17 5h4l-2-2',
   rotation: 'M14 4a2 2 0 1 1-4 0 2 2 0 0 1 4 0 M9 21V9h6v12 M9 9l-2 7-5-3m13-4 2 7 5-3 M2 13h20 M7 6Q2 6 2 10l-1-2m1 2 2-1 M17 6q5 0 5 4l1-2m-1 2-2-1',
@@ -40,6 +41,7 @@ const trainingGlyphs = {
   walk: 'M16 5a2 2 0 1 1-4 0 2 2 0 0 1 4 0 M13 8l-3 6 4 2 1 4 M12 9l4 3h4 M11 10l-4 2-2 3 M10 14l-4 6 M3 22l18-4'
 };
 const movementFamilies = [
+  [/椭圆/, 'elliptical', 'rest'],
   [/鸟狗式/, 'birdDog', 'back'],
   [/弹力带外旋/, 'rotation', 'shoulder'], [/弹力带拉开/, 'bandPull', 'back'],
   [/引体/, 'pullup', 'back'], [/划船/, 'row', 'back'], [/深蹲/, 'squat', 'legs'],

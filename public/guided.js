@@ -90,7 +90,7 @@ function startRecord(id,day=today(),index=null) {
   }
   if(!draftAvailable())return;
   const template=(S.planTemplates||S.plans).find(p=>p.id===id);if(!template)return;
-  const p=planFromLast(template,lastSessionFor(S.sessions,id,day));
+  const p=planForDate(template,S.sessions,day);
   const slot=S.schedule.find(s=>s.id===day && s.planId===id && !s.done);
   draft={id:uuid(),planId:id,name:p.name,date:day,continueOnReturn:day===today(),...(slot?{scheduleKey:slot.sourceId}:{}),rev:0,target:clone(p),note:'',feedback:{},
     exercises:p.exercises.map((e,targetIndex)=>({targetIndex,name:e.name,unit:e.unit,...(e.countUnit?{countUnit:e.countUnit}:{}),machine:'',sets:[]}))};
@@ -104,22 +104,42 @@ function startRecord(id,day=today(),index=null) {
 function cardioSummary(c,label='计划有氧'){
   return c?'<div class="note cardio-note">'+exerciseMark(c.name)+'<span><strong>'+label+'</strong>　'+esc(cardioText(c))+'</span></div>':'';
 }
+function cardioTarget(d){
+  const c=d.target?.cardio;
+  if(!c)return null;
+  const {alternative,...primary}=c;
+  return alternative&&(d.cardio?d.cardio.name===alternative.name:d.useAlternative)?alternative:primary;
+}
 function cardioRecord(d){
-  const target=d.target?.cardio,c=d.cardio;
+  const target=cardioTarget(d),c=d.cardio,plan=d.target?.cardio;
   if(!target && !c)return '';
-  return '<section class="card section"><h2>有氧记录</h2>'+cardioSummary(target)+
-    (c?'<div class="fields">'+field('实际时长（MIN）',input('cardio.minutes',c.minutes,'number','min="1" max="600" step="1" required'))+
-      cardioMachineFields(c,'实际')+field('有氧备注（可选）',input('cardio.details',c.details,'text','maxlength="300" placeholder="如：中段能连续说话"'),true)+'</div>'+btn('clearCardio','移除本次有氧记录','tiny'):
+  const choices=plan?.alternative?'<div class="cardio-picks">'+[plan,plan.alternative].map((option,i)=>btn('selectCardio',esc(option.name),option.name===target.name?'btn':'ghost',String(i))).join('')+'</div>':'';
+  return '<section id="cardio-record" class="card section"><h2>有氧记录</h2>'+choices+cardioSummary(target)+
+    (c?'<h3 class="space">已选 · '+esc(c.name)+'</h3><div class="fields">'+cardioMachineFields(c,'实际')+
+      field('有氧备注（可选）',input('cardio.details',c.details,'text','maxlength="300" placeholder="如：中段能连续说话"'),true)+'</div>'+btn('clearCardio','移除本次有氧记录','tiny'):
       btn('logCardio','完成'+esc(target.name)+' · 记录 '+esc(target.minutes)+' MIN','btn'))+'</section>';
+}
+function logCardio(){
+  const c=cardioWithIncline(cardioTarget(draft));
+  draft.cardio={...c,details:''};
+  delete draft.cardio.avgHr;
+  persistDraft();render();
+}
+function selectCardio(index){
+  const useAlternative=index==='1',plan=draft.target.cardio;
+  const current=cardioTarget(draft),next=useAlternative?plan.alternative:plan;
+  if(current.name===next.name)return;
+  if(draft.cardio&&!confirm('切换项目会清除本次已填的有氧参数，继续吗？'))return;
+  delete draft.cardio;draft.useAlternative=useAlternative;persistDraft();render();
 }
 function overviewRecords() {
   const d=draft,f=d.feedback;
   return heading('训练总览',d.name,btn('nav','返回首页','ghost','home'))+
-    '<section class="card"><div class="headrow"><h2>本次动作</h2><small>'+d.exercises.reduce((n,e)=>n+e.sets.length,0)+' 组已记录</small></div>'+
+    (d.planId==='rest'?'':'<section class="card"><div class="headrow"><h2>本次动作</h2><small>'+d.exercises.reduce((n,e)=>n+e.sets.length,0)+' 组已记录</small></div>'+
     d.exercises.map((e,i)=>{
       const t=targetFor(e);
       return '<button type="button" class="listrow historyrow" data-act="workExercise" data-id="'+i+'">'+exerciseMark(e.name)+exerciseListCopy(e,t)+'<span class="tag">'+e.sets.length+(t?' / '+t.targets.length:'')+' 组</span><span>›</span></button>';
-    }).join('')+(d.planId==='rest'?'':btn('openLibrary','＋ 追加动作','tiny'))+'</section>'+cardioRecord(d)+
+    }).join('')+btn('openLibrary','＋ 追加动作','tiny')+'</section>')+cardioRecord(d)+
     '<section class="card section"><h2>训练反馈</h2><div class="fields">'+
     field('训练日期',input('date',d.date,'date','required'))+field('时长（分钟）',input('feedback.minutes',f.minutes,'number','min="1" max="1440"'))+
     (f.weight?field('原训练记录体重（kg）',input('feedback.weight',f.weight,'number','step="any" min="1" max="500"')):'')+
@@ -199,7 +219,7 @@ function recordView() {
   const plannedDone=count>0 && index>count;
   const remaining=draft.exercises.map((other,i)=>({other,i})).filter(({other,i})=>i!==Number(detail) && (!other.sets.length || nextIndex(other)<=(targetFor(other)?.targets.length??0)));
   const next=(remaining.find(item=>item.i>Number(detail))??remaining[0])?.i??-1;
-  const advance=next<0?(draft.target?.cardio?btn('recordOverview','下一项 · '+esc(draft.target.cardio.name),'btn'):btn('saveSession','结束并保存训练','btn')):btn('workExercise','下一个动作 · '+esc(draft.exercises[next].name),'btn',String(next));
+  const advance=next<0?(draft.target?.cardio?btn('openCardio','下一项 · '+esc(cardioTarget(draft).name),'btn'):btn('saveSession','结束并保存训练','btn')):btn('workExercise','下一个动作 · '+esc(draft.exercises[next].name),'btn',String(next));
   const complete=index<=60?btn('completeSet',plannedDone?'＋ 完成额外第 '+index+' 组':'✓ 完成第 '+index+' 组',plannedDone?'ghost':'btn',detail+'/'+index):'';
   const sorted=e.sets.map((s,i)=>({s,i})).sort((a,b)=>b.s.index-a.s.index);
   return heading(draft.name+(e.name.includes('热身')?' · 热身组':target?' · 正式组':''),e.name.replace(/^热身 · /,''),btn('recordOverview','计划总览','ghost'))+
@@ -215,7 +235,7 @@ function recordView() {
 }
 let lastCompletion=0;
 Object.assign(actions,{
-  logCardio:()=>{const c=cardioWithIncline(draft.target.cardio);draft.cardio={name:c.name,minutes:c.minutes,inclinePct:c.inclinePct??'',speedKmh:c.speedKmh??'',details:''};persistDraft();render()},
+  logCardio,selectCardio,
   clearCardio:()=>{delete draft.cardio;persistDraft();render()},
   resume:resumeGuided,
   restPermissions:()=>restHost.restSettings(false),
@@ -225,6 +245,7 @@ Object.assign(actions,{
   homeExercise:id=>{const h=homeWorkout();if(h.saved){resumeGuided();openExercise(Number(id));return}if(h.p)startRecord(h.p.id,today(),Number(id))},
   workExercise:openExercise,
   recordOverview:openRecordOverview,
+  openCardio:()=>{openRecordOverview();$('cardio-record')?.scrollIntoView({block:'start'})},
   completeSet:id=>{
     const [ex,group]=id.split('/').map(Number);
     const e=draft.exercises[ex];

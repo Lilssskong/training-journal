@@ -56,7 +56,7 @@ async function test(){
   assert.equal(card.stats[0][0],1);assert.equal(card.stats[2][0],1);
   assert.match(card.insights[0],/末组余力 0 次/);
   assert.match(card.insights[1],/最低辅助量减少 1 档/);
-  assert.match(card.rows[1][1][0],/坡度 6%.*4.5 km\/h/);
+  assert.match(card.rows[1][1].join(" "),/坡度 6%.*4\.5 KM\/H/);
   assert.ok(!JSON.stringify(card).includes('private'));
   assert.throws(()=>sandbox.dailyCardData('2025-01-04'),/已保存/);
   console.log('PASS daily card, previous matching plan, assisted load, cardio, privacy and empty day');
@@ -64,6 +64,21 @@ async function test(){
   const apk=Buffer.from(await (await fetch(base+'/download/training-journal.apk')).arrayBuffer());
   assert.equal(apk.length,info.size);
   assert.equal(createHash('sha256').update(apk).digest('hex'),info.sha256);
+  const elliptical={name:'椭圆机',minutes:20,warmupMin:3,cooldownMin:2,rpe:5,details:''};
+  const climb={name:'跑步机爬坡走',minutes:15,inclinePct:2,speedKmh:3,details:''};
+  const template={...s.plans.find(p=>p.id==='rest'),cardio:{...elliptical,alternative:climb}};
+  const actual={...elliptical,resistance:4,cadence:108,cadenceUnit:'SPM',minutes:28,rpe:6,avgHr:135};
+  const log={planId:'rest',date:'2025-01-05',name:'有氧',target:template,cardio:actual,exercises:[]};
+  records.push(log,{...log,date:'2025-01-06',cardio:climb});
+  const next=sandbox.planForDate(template,records,'2025-01-07').cardio;
+  assert.equal(next.resistance,4);assert.equal(next.minutes,28);assert.equal(next.rpe,5);
+  assert.equal(next.alternative.inclinePct,2);assert.equal(next.avgHr,undefined);
+  assert.match(sandbox.cardioText(actual),/正式段 23 MIN.*108 SPM.*135/);
+  const shared=JSON.stringify(sandbox.dailyCardData(log.date));
+  assert.match(shared,/108 SPM/);assert(!shared.includes('135'));
+  const bad={...template,id:'bad',cardio:{...elliptical,warmupMin:40}};
+  await assert.rejects(save('plan',bad),/400/);
+  console.log('PASS elliptical duration, prefill, treadmill alternative and heart rate privacy');
   const {links}=await request('/api/connect');
   if(links.length){
     const link=links[0];assert.ok(link.qr.startsWith('data:image/png;base64,'));

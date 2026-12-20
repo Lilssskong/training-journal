@@ -34,12 +34,32 @@ function cardioWithIncline(c){
   }
   return c;
 }
+function isElliptical(c){return /椭圆/.test(c?.name||'')}
+function cardioPhase(c){
+  if(!c.minutes)return '填写总时长后计算正式段';
+  const work=Number(c.minutes)-Number(c.warmupMin||0)-Number(c.cooldownMin||0);
+  return work>=0?'正式段 '+work+' MIN':'请检查总时长';
+}
+function cardioMetrics(c){
+  const metrics=[];
+  const add=(key,label,unit)=>{if(c[key]!=null&&c[key]!=='')metrics.push(label+c[key]+unit)};
+  if(isElliptical(c)){
+    add('resistance','阻力 ',' 档');add('rpe','RPE ','/10');
+    add('cadence','',' '+(c.cadenceUnit||'RPM'));add('avgHr','平均心率 ',' 次/分');
+  }else{
+    add('inclinePct','坡度 ','%');add('speedKmh','速度 ',' KM/H');
+  }
+  return metrics;
+}
 function cardioText(cardio){
   const c=cardioWithIncline(cardio);
-  const parts=[c.name,c.minutes+' MIN'];
-  if(c.inclinePct!=null && c.inclinePct!=='')parts.push('坡度 '+c.inclinePct+'%');
-  if(c.speedKmh!=null && c.speedKmh!=='')parts.push('速度 '+c.speedKmh+' KM/H');
+  const parts=[c.name,'共 '+c.minutes+' MIN'];
+  if(isElliptical(c)&&(c.warmupMin!=null||c.cooldownMin!=null)){
+    parts.push('热身 '+(c.warmupMin||0)+' MIN',cardioPhase(c),'放松 '+(c.cooldownMin||0)+' MIN');
+  }
+  parts.push(...cardioMetrics(c));
   if(c.details)parts.push(c.details);
+  if(c.alternative)parts.push('备选 '+cardioText(c.alternative));
   return parts.join(' · ');
 }
 const weightProtocol='晨起空腹、排便后，裸体称重。腰围每次量同一位置。';

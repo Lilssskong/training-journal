@@ -101,9 +101,10 @@ function dailyCardData(day){
   const rows=(exercises.length||cardio.length?exercises:work).map(e=>[e.name.replace(/正式组$/,''),cardResults(e)]);
   for(const c of cardio){
     const info=[Number(c.minutes)+' 分钟'];
-    if(cardNumber(c.inclinePct)!=null)info.push('坡度 '+Number(c.inclinePct)+'%');
-    if(cardNumber(c.speedKmh)!=null)info.push(Number(c.speedKmh)+' km/h');
-    rows.push([c.name||'有氧', [info.join('  ·  ')]]);
+    if(isElliptical(c)&&(c.warmupMin||c.cooldownMin))info[0]+=' · '+cardioPhase(c);
+    const metrics=cardioMetrics({...c,avgHr:null});
+    for(let i=0;i<metrics.length;i+=2)info.push(metrics.slice(i,i+2).join('  ·  '));
+    rows.push([c.name||'有氧',info]);
   }
   const stats=work.length?[[sets(exercises),'正式组'],[exercises.length,'力量动作'],[warm,'热身组']]:[[cardio.length,'有氧段数']];
   if(minutes)stats.push([minutes,'有氧 / 分钟']);
@@ -174,7 +175,7 @@ function shareCardPage(page){
   const count=drawDailyCard(canvas,data,page);
   canvas.dataset.page=page;
   $('daily-pages').innerHTML=count===1?'':(page?btn('cardPage','上一张','tiny',page-1):'')+' <span>'+(page+1)+' / '+count+'</span> '+(page<count-1?btn('cardPage','下一张','tiny',page+1):'');
-  $('daily-hint').textContent=(count>1?'每次分享当前一张。':'')+'图片不含体重、腰围、不适反馈和备注。';
+  $('daily-hint').textContent=(count>1?'每次分享当前一张。':'')+'图片不含体重、腰围、心率、不适反馈和备注。';
 }
 Object.assign(actions,{
   dailyCard(day){

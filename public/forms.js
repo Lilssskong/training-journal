@@ -20,23 +20,64 @@ function openEditor(id,switchPhase=false){
  p.cardio=cardioWithIncline(p.cardio)??{name:'',minutes:'',details:''};
  p.exercises.forEach(e=>e.lines=targetInput(e));editPlan=p;move('editor');
 }
-function cardioMachineFields(c,prefix){
-  const options='min="0" max="100" step="any" inputmode="decimal" placeholder="选填"';
-  return field(prefix+'坡度（%）',input('cardio.inclinePct',c.inclinePct??'','number',options))+
-    field(prefix+'速度（KM/H）',input('cardio.speedKmh',c.speedKmh??'','number',options));
+function cardioMachineFields(c,prefix,path='cardio'){
+  const actual=prefix==='实际',elliptical=isElliptical(c);
+  const numeric=(key,label,max,min=0,step='any',placeholder='选填')=>field(label,input(path+'.'+key,c[key]??'','number','min="'+min+'" max="'+max+'" step="'+step+'" inputmode="decimal" placeholder="'+placeholder+'"'));
+  const duration=numeric('minutes',prefix+'总时长（MIN）',600,1,1,'含热身、放松');
+  if(!elliptical)return duration+numeric('inclinePct',prefix+'坡度（%）',100)+numeric('speedKmh',prefix+'速度（KM/H）',100);
+  return duration+numeric('warmupMin','热身（MIN）',600,0,1)+numeric('cooldownMin','放松（MIN）',600,0,1)+
+    '<div class="field cardio-main" data-duration="'+path+'">'+esc(cardioPhase(c))+'</div>'+
+    numeric('resistance',prefix+'阻力（档）',999,0,'any','按本机显示')+numeric('rpe',prefix+'体感 RPE（0–10）',10)+
+    numeric('cadence','平均踏频',500)+field('踏频单位',select(path+'.cadenceUnit',c.cadenceUnit||'RPM',[['RPM','RPM · 转/分'],['SPM','SPM · 步/分']]))+
+    (actual?numeric('avgHr','平均心率（次/分）',250,1,1):'');
 }
+function cardioEditor(c,path='cardio'){
+  const alt=path!=='cardio';
+  const buttons=alt?btn('removeAlternative','移除备选','tiny danger'):
+    btn('editorElliptical','椭圆机','tiny')+btn('editorWalk','爬坡走','tiny')+btn('editorNoCardio','不安排有氧','tiny');
+  return '<div class="wide field"><div class="headrow"><strong>'+(alt?'备选有氧':'有氧计划')+'</strong><div class="cardio-picks">'+buttons+'</div></div></div>'+
+    field(alt?'备选项目':'有氧项目（可选）',input(path+'.name',c.name,'text','maxlength="90"'))+cardioMachineFields(c,'目标',path)+
+    field('强度或体感备注','<textarea data-bind="'+path+'.details" maxlength="300">'+esc(c.details)+'</textarea>',true)+
+    (alt?'':c.alternative?cardioEditor(c.alternative,path+'.alternative'):isElliptical(c)?btn('addAlternative','＋ 添加备选爬坡走','ghost'):'');
+}
+function chooseEditorCardio(name){
+  const c=editPlan.cardio;
+  if(c.name===name)return;
+  const next={name,minutes:name?c.minutes||15:'',details:''};
+  if(name==='椭圆机'){
+    if(/爬坡|跑步机/.test(c.name))next.alternative=c;
+    else if(c.alternative)next.alternative=c.alternative;
+  }
+  editPlan.cardio=name==='跑步机爬坡走'&&c.alternative?c.alternative:next;
+  render();
+}
+Object.assign(actions,{
+  editorElliptical:()=>chooseEditorCardio('椭圆机'),editorWalk:()=>chooseEditorCardio('跑步机爬坡走'),editorNoCardio:()=>chooseEditorCardio(''),
+  addAlternative:()=>{editPlan.cardio.alternative={name:'跑步机爬坡走',minutes:editPlan.cardio.minutes||15,details:''};render()},
+  removeAlternative:()=>{delete editPlan.cardio.alternative;render()}
+});
 function normalizeCardioSettings(c){
   if(!c)return;
-  for(const [key,label] of [['inclinePct','坡度'],['speedKmh','速度']]){
+  const ell=isElliptical(c);
+  for(const key of ell?['speedKmh','inclinePct']:['warmupMin','cooldownMin','resistance','rpe','cadence','cadenceUnit','avgHr'])delete c[key];
+  for(const [key,max] of Object.entries({inclinePct:100,speedKmh:100,resistance:999,rpe:10,cadence:500,avgHr:250,warmupMin:600,cooldownMin:600})){
     if(c[key]==null || c[key]===''){delete c[key];continue}
     const value=Number(c[key]);
-    if(!Number.isFinite(value)||value<0||value>100)throw Error('请核对爬坡机'+label+'。');
+    if(!Number.isFinite(value)||value<0||value>max)throw Error('请核对有氧参数。');
     c[key]=value;
+  }
+  if(c.cadence!=null)c.cadenceUnit=c.cadenceUnit||'RPM';
+  else delete c.cadenceUnit;
+  if(ell && (c.warmupMin||0)+(c.cooldownMin||0)>Number(c.minutes))throw Error('热身和放松合计不能超过总时长。');
+  if(c.alternative){
+    const a=c.alternative;
+    if(!ell||!a.name.trim()||isElliptical(a)||!Number.isInteger(+a.minutes)||+a.minutes<1||+a.minutes>600)throw Error('请检查备选有氧项目与时长。');
+    normalizeCardioSettings(a);
   }
 }
 function editorView(){const p=editPlan;return heading('PLAN EDITOR',p.rev?'修改计划':'新建计划',btn('nav','返回计划','ghost','plan'))+
  '<section class="card"><div class="fields">'+field('计划名称',input('name',p.name,'text','maxlength="90"'))+field('本次重点',input('focus',p.focus,'text','maxlength="120"'))+
- field('进阶条件或备注',area('note',p.note),true)+field('有氧项目（可选）',input('cardio.name',p.cardio.name,'text','maxlength="90"'))+field('目标时长（MIN）',input('cardio.minutes',p.cardio.minutes,'number','min="1" max="600" step="1"'))+cardioMachineFields(p.cardio,'目标')+field('强度或体感备注',input('cardio.details',p.cardio.details,'text','maxlength="300"'),true)+'</div></section>'+
+ field('进阶条件或备注',area('note',p.note),true)+cardioEditor(p.cardio)+'</div></section>'+
  p.exercises.map((e,i)=>{const k='exercises.'+i+'.';return '<section class="card"><div class="headrow"><h2>动作 '+(i+1)+'</h2>'+btn('removeEx','移除动作','tiny danger',String(i))+'</div><div class="fields">'+
  field('动作名称',input(k+'name',e.name,'text','maxlength="90"'))+field('重量单位',select(k+'unit',e.unit,units.map(s=>[s,s])))+
  field('逐组目标（每行一组，格式为 重量 × '+(countUnit(e)==='秒'?'秒数':countLabel(e))+'）',area(k+'lines',e.lines),true)+
@@ -46,6 +87,15 @@ function editorView(){const p=editPlan;return heading('PLAN EDITOR',p.rev?'修�
 function bind(e){const path=e.target.dataset.bind;if(!path)return;const obj=page==='record'?draft:page==='editor'?editPlan:null;if(!obj)return;
  const keys=path.split('.');let target=obj;for(const k of keys.slice(0,-1))target=target[k];const value=e.target.value;
  target[keys.at(-1)]=e.target.hasAttribute('data-rest-minutes') && value!==''?String(Math.round(Number(value)*60)):value;
+ if(path.startsWith('cardio.')){
+   if(path==='cardio.name' && e.type==='change' && page==='editor'){
+     if(isElliptical(obj.cardio)!==!!document.querySelector('[data-bind="cardio.resistance"]'))render();
+   }
+   for(const el of document.querySelectorAll('[data-duration]')){
+     const entry=el.dataset.duration.split('.').reduce((o,k)=>o?.[k],obj);
+     if(entry)el.textContent=cardioPhase(entry);
+   }
+ }
  if(page==='record')persistDraft();
 }
 document.addEventListener('input',bind);document.addEventListener('change',bind);
@@ -67,7 +117,7 @@ async function saveTraining(confirmed){
    }
    const v=clone(draft);
    if(v.date>today())throw Error('实际训练日期不能晚于今天。未来训练请在计划页安排。');
-   delete v.continueOnReturn;delete v.activeExercise;delete v.expandedSet;delete v.restTimer;
+   delete v.useAlternative;delete v.continueOnReturn;delete v.activeExercise;delete v.expandedSet;delete v.restTimer;
    v.feedback=resolvedFeedback(v);
    normalizeCardioSettings(v.cardio);
    if(v.cardio && (!Number.isInteger(+v.cardio.minutes)||+v.cardio.minutes<1||+v.cardio.minutes>600))throw Error('请填写有氧实际时长（1–600 MIN）。');
@@ -91,7 +141,7 @@ Object.assign(actions,{
  removeEx:i=>{editPlan.exercises.splice(Number(i),1);render()},
  savePlan:async()=>{if(!validInputs())return;const v=clone(editPlan);if(!v.name.trim())throw Error('请填写计划名称。');if(!v.exercises.length && v.id!=='rest' && !v.cardio?.name.trim())throw Error('请添加至少一个动作。');
    normalizeCardioSettings(v.cardio);
-   if(!v.cardio.name.trim()){if(v.cardio.minutes||v.cardio.details.trim()||v.cardio.inclinePct!=null||v.cardio.speedKmh!=null)throw Error('请填写有氧项目名称。');delete v.cardio}
+   if(!v.cardio.name.trim()){if(v.cardio.minutes||v.cardio.details.trim()||v.cardio.inclinePct!=null||v.cardio.speedKmh!=null||v.cardio.alternative)throw Error('请填写有氧项目名称。');delete v.cardio}
    else if(!Number.isInteger(+v.cardio.minutes)||+v.cardio.minutes<1||+v.cardio.minutes>600)throw Error('请填写有氧目标时长（1–600 MIN）。');
    for(const e of v.exercises){if(!e.name.trim())throw Error('请填写动作名称。');const lines=e.lines.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);if(!lines.length)throw Error('请填写「'+e.name+'」的逐组目标。');
    e.targets=lines.map(l=>{const m=l.match(/^(.*?)\s*[×xX*]\s*(.+)$/);if(!m)throw Error('「'+e.name+'」的目标请写成 50 × 8，每行一组。');return {load:['—','-'].includes(m[1].trim())?'':m[1].trim(),reps:m[2].trim()}});delete e.lines}
