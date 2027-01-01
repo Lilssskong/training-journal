@@ -35,7 +35,7 @@ function previousExercise(exercise) {
     if(found)return found;
   }
 }
-function setPreset(exercise,index) {
+function staticPreset(exercise,index) {
   const target=targetFor(exercise);
   const line=target?.targets[index-1];
   const prior=exercise.sets.filter(s=>s.index<index).at(-1);
@@ -58,7 +58,7 @@ function presetText(e,s) {
 function openExercise(index) {
   if(!draft.exercises[index])return;
   draft.activeExercise=Number(index);
-  draft.expandedSet=draft.exercises[index].sets.at(-1)?.index??0;
+  draft.expandedSet=0;
   persistDraft();move('record',String(index));
 }
 function openRecordOverview() {
@@ -73,9 +73,10 @@ function resumeGuided() {
     draft.date=today();
     delete draft.restTimer;
   }
+  draft.expandedSet=0;
   const active=draft.exercises[draft.activeExercise],target=active&&targetFor(active);
-  if(!draft.rev && target && nextIndex(active)>target.targets.length){
-    const unfinished=draft.exercises.findIndex(e=>!e.sets.length || nextIndex(e)<=(targetFor(e)?.targets.length||0));
+  if(!draft.rev && target && finishedExercise(active) && !active.manualIndex && !suggestion(active)?.hard){
+    const unfinished=draft.exercises.findIndex(e=>!finishedExercise(e));
     if(unfinished>=0)draft.activeExercise=unfinished;
     else delete draft.activeExercise;
   }
@@ -90,10 +91,10 @@ function startRecord(id,day=today(),index=null) {
   }
   if(!draftAvailable())return;
   const template=(S.planTemplates||S.plans).find(p=>p.id===id);if(!template)return;
-  const p=planForDate(template,S.sessions,day);
+  const p=planForDate(template,S.sessions,day,S.weights);
   const slot=S.schedule.find(s=>s.id===day && s.planId===id && !s.done);
   draft={id:uuid(),planId:id,name:p.name,date:day,continueOnReturn:day===today(),...(slot?{scheduleKey:slot.sourceId}:{}),rev:0,target:clone(p),note:'',feedback:{},
-    exercises:p.exercises.map((e,targetIndex)=>({targetIndex,name:e.name,unit:e.unit,...(e.countUnit?{countUnit:e.countUnit}:{}),machine:'',sets:[]}))};
+    exercises:p.exercises.map((e,targetIndex)=>({targetIndex,name:e.name,unit:e.unit,...(e.countUnit?{countUnit:e.countUnit}:{}),machine:e.machine||'',...(e.adaptive==='chin'?{grip:'反手'}:{}),sets:[]}))};
   delete draft.target.alternate;
   if(['legs','legs-b','shared119-legs','shared119-legs-b'].includes(id))draft.feedback.hip='';
   const choice=nextChoice();
@@ -138,7 +139,7 @@ function overviewRecords() {
     (d.planId==='rest'?'':'<section class="card"><div class="headrow"><h2>本次动作</h2><small>'+d.exercises.reduce((n,e)=>n+e.sets.length,0)+' 组已记录</small></div>'+
     d.exercises.map((e,i)=>{
       const t=targetFor(e);
-      return '<button type="button" class="listrow historyrow" data-act="workExercise" data-id="'+i+'">'+exerciseMark(e.name)+exerciseListCopy(e,t)+'<span class="tag">'+e.sets.length+(t?' / '+t.targets.length:'')+' 组</span><span>›</span></button>';
+      return '<button type="button" class="listrow historyrow" data-act="workExercise" data-id="'+i+'">'+exerciseMark(e.name)+exerciseListCopy(e,t)+'<span class="tag">'+e.sets.length+(t?' / '+(t.adaptive?(t.targets.length-1)+'＋1':t.targets.length):'')+' 组</span><span>›</span></button>';
     }).join('')+btn('openLibrary','＋ 追加动作','tiny')+'</section>')+cardioRecord(d)+
     '<section class="card section"><h2>训练反馈</h2><div class="fields">'+
     field('训练日期',input('date',d.date,'date','required'))+field('时长（分钟）',input('feedback.minutes',f.minutes,'number','min="1" max="1440"'))+
@@ -149,15 +150,10 @@ function overviewRecords() {
     field('训练备注',area('note',d.note),true)+'</div><div class="actions">'+btn('saveSession','结束并保存训练','btn')+(d.rev?'':btn('pauseWorkout','暂停，稍后继续','ghost'))+btn('discard','丢弃本机草稿','tiny danger')+'</div></section>';
 }
 function setCard(e,s,position) {
-  const base='exercises.'+detail+'.sets.'+position+'.';
   if(s.index!==draft.expandedSet){
     return '<button type="button" class="listrow historyrow" data-act="expandSet" data-id="'+s.index+'"><b>第 '+s.index+' 组</b><span class="grow">'+esc(presetText(e,s))+'<small class="set-recovery">'+esc(setRecoveryText(s))+'</small></span><small>修改 ›</small></button>';
   }
-  return '<article class="set-sheet"><div class="headrow"><h3>第 '+s.index+' 组记录</h3>'+btn('removeLoggedSet','删除这组','tiny danger',String(s.index))+'</div><div class="fields">'+
-    (usesBand(e)&&!s.load?'':field('实际重量（'+esc(e.unit)+'）',input(base+'load',s.load,'number','step="any" min="0" max="2000" placeholder="'+(e.unit==='自重'?'自重':'首次填写')+'"')))+
-    field(countUnit(e)==='次'?'实际次数':'实际'+countLabel(e)+'（'+countUnit(e)+'）',input(base+'reps',s.reps,'number','step="1" min="0" max="1000" required'))+
-    field('组后休息（MIN）',input(base+'restSeconds',restMinutes(s.restSeconds),'number','data-rest-minutes inputmode="decimal" step="any" min="0" max="60" placeholder="未记录"'))+
-    field('余力（次）',input(base+'rir',s.rir,'number','min="0" max="20" step="any" placeholder="未评估"'))+'</div></article>';
+  return quickSheet(e,s,position);
 }
 const restHost=typeof window.TrainingHost?.setRestReminder==='function'?window.TrainingHost:null;
 let restKey='',restEnd=0,webRestTimeout;
@@ -212,25 +208,226 @@ function timeRemaining() {
   return left?'休息倒计时　'+Math.floor(left/60)+':'+String(left%60).padStart(2,'0'):'休息时间到了';
 }
 setInterval(()=>{const timer=$('restClock');if(timer)timer.textContent=timeRemaining()},500);
+function activeRule(e){
+  return TrainingRules.mode(draft.target,targetFor(e));
+}
+function suggestion(e,index=nextIndex(e)){
+  if(draft.rev)return null;
+  if(!activeRule(e)){
+    if(e.sets.some(s=>s.quality==='疼痛'||s.quality==='动作变形'))return {stop:true,hard:true,why:'已记录本组，请停止这个动作。'};
+    return null;
+  }
+  return TrainingRules.next(draft.target,targetFor(e),e,index);
+}
+function finishedExercise(e){
+  if(e.ended)return true;
+  if(!e.sets.length)return false;
+  const i=nextIndex(e),t=targetFor(e);
+  return !t||i>t.targets.length||!!suggestion(e,i)?.stop;
+}
+function setPreset(e,index){
+  const s=staticPreset(e,index),a=suggestion(e,index);
+  if(!a||a.stop)return s;
+  const last=e.sets.find(x=>x.index===index-1);
+  s.load=e.keep===index&&last?last.load:a.load;
+  s.reps=a.reps;
+  if(e.keep===index&&last)s.reps=String(Math.max(1,Math.min(+a.reps,+last.reps-1)));
+  if(e.keep==='ease/'+index){
+    const adjusted=lighterLoad(e,a);
+    if(adjusted!=null)s.load=String(adjusted);
+  }
+  if(e.keep==='less/'+index)s.reps=String(Math.max(1,+a.reps-1));
+  s.restSeconds=String(a.rest);
+  s.quality='正常';
+  return s;
+}
+function quickField(base,key,label,value,max,step,attrs=''){
+  const adjust=(sign,dir)=>'<button type="button" aria-label="'+esc(label+(dir>0?'增加':'减少')+step)+'" data-act="setStep" data-id="'+key+'/'+(dir*step)+'">'+sign+'</button>';
+  return '<div class="q-field"><label for="q-'+key+'">'+esc(label)+'</label><div class="q-step">'+adjust('−',-1)+
+    input(base+key,value,'number','id="q-'+key+'" min="0" max="'+max+'" step="'+(key==='reps'?'1':'any')+'" inputmode="'+(key==='reps'?'numeric':'decimal')+'" '+attrs)+adjust('＋',1)+'</div></div>';
+}
+// Only explicit edits live in the draft. A pending set is never part of the workout history.
+function pendingEdits(e,index=nextIndex(e)){
+  if(e.pending?.index!==index)e.pending={index};
+  return e.pending;
+}
+function pendingSet(e,index){
+  const s={quality:'正常',...setPreset(e,index),...pendingEdits(e,index)};
+  const k=activeRule(e),r=TrainingRules.rir(s);
+  if(k&&!draft.rev&&!s.manualRest&&(r!==null&&r<=1||s.quality==='明显减速')){
+    s.restSeconds=String(k==='chin'||k==='speed'?240:300);
+  }
+  return s;
+}
+function highlightChoice(button,on){
+  button.classList.toggle('on',on);
+  button.setAttribute('aria-pressed',String(on));
+}
+function updatePending(e){
+  const s=pendingSet(e,nextIndex(e)),r=TrainingRules.rir(s);
+  for(const b of document.querySelectorAll('[data-act="liftRir"]'))highlightChoice(b,+b.dataset.id.split('/')[1]===r);
+  for(const b of document.querySelectorAll('[data-act="liftQuality"]'))highlightChoice(b,TrainingRules.qualities[+b.dataset.id.split('/')[1]]===s.quality);
+  if(!s.manualRest&&$('q-restSeconds'))$('q-restSeconds').value=restMinutes(s.restSeconds);
+  if($('qualityAlert'))$('qualityAlert').hidden=!['疼痛','动作变形'].includes(s.quality);
+}
+function setFields(e,s,base){
+  const k=activeRule(e);
+  const chin=k==='chin',step=chin?10:k?5:1;
+  const loads=usesBand(e)&&!s.load?'':quickField(base,'load',chin?'实际辅助（档）':'实际重量（'+e.unit+'）',s.load,2000,step,'placeholder="'+(e.unit==='自重'?'自重':'—')+'"');
+  const pick=(action,v,id,active)=>'<button type="button" class="lift-pill'+(active?' on':'')+'" aria-pressed="'+!!active+'" data-act="'+action+'" data-id="'+s.index+'/'+id+'">'+v+'</button>';
+  const rir=[0,1,2,3,4].map(v=>pick('liftRir',v+' 次',v,TrainingRules.rir(s)===v)).join('');
+  const quality=TrainingRules.qualities.map((v,i)=>pick('liftQuality',v,i,(s.quality||'正常')===v)).join('');
+  return '<div class="quick-grid">'+loads+
+    quickField(base,'reps',countUnit(e)==='次'?'实际次数':'实际'+countLabel(e)+'（'+countUnit(e)+'）',s.reps,1000,1,'required')+
+    quickField(base,'restSeconds','组后休息（MIN）',restMinutes(s.restSeconds),60,0.5,'data-rest-minutes placeholder="—"')+
+    '<div class="q-field q-rir"><label for="q-rir">余力（次）</label>'+input(base+'rir',s.rir,'number','id="q-rir" min="0" max="20" step="any" inputmode="decimal" placeholder="未评估"')+'</div></div>'+
+    '<div class="q-picks"><small>余力快选</small><div class="lift-picks">'+rir+'</div></div>'+
+    '<div class="q-picks"><small>动作质量</small><div class="lift-picks">'+quality+'</div></div>';
+}
+function quickSheet(e,s,position){
+  const base='exercises.'+detail+'.sets.'+position+'.';
+  return '<article class="card set-sheet quick-sheet"><header><h2>修改第 '+s.index+' 组</h2>'+
+    '<span id="restClock" class="rest-clock">'+timeRemaining()+'</span></header>'+setFields(e,s,base)+
+    '<footer><span>'+(draft.rev?'修改后请保存训练':'已存草稿 · 可随时修改')+'</span>'+btn('removeLoggedSet','删除这组','tiny danger',String(s.index))+'</footer><div class="actions">'+btn('closeSetEdit','完成修改','btn')+'</div></article>';
+}
+function setStep(id){
+  const [key,step]=id.split('/'),box=$('q-'+key);
+  if(!box||!step)return;
+  const value=Number(box.value)||0;
+  box.value=String(Math.max(0,Math.min(+box.max,Number((value+Number(step)).toFixed(3)))));
+  box.dispatchEvent(new Event('input',{bubbles:true}));
+}
+function showQuickSheet(){
+  const sheet=$('view').querySelector('.set-workspace');
+  if(sheet)sheet.scrollIntoView({block:'start',behavior:'instant'});
+}
+function lighterLoad(e,a){
+  if(!(+a.load>0))return null;
+  if(activeRule(e)==='chin')return +a.load<=1990?+a.load+10:null;
+  return +a.load>=25?+a.load-5:null;
+}
+function nextAction(){
+  const remaining=draft.exercises.map((other,i)=>({other,i})).filter(({other,i})=>i!==Number(detail)&&!finishedExercise(other));
+  const i=(remaining.find(item=>item.i>Number(detail))??remaining[0])?.i??-1;
+  return i<0?(draft.target?.cardio?btn('openCardio','下一项 · '+esc(cardioTarget(draft).name),'btn'):btn('recordOverview','查看训练汇总','btn')):btn('workExercise','下一个动作 · '+esc(draft.exercises[i].name),'btn',String(i));
+}
+function setPanel(e){
+  const t=targetFor(e),index=nextIndex(e),count=t?.targets.length??0,a=suggestion(e,index);
+  const preset=setPreset(e,index),done=count>0&&index>count,stop=a?.stop||done;
+  const prior=e.sets.find(s=>s.index===index-1),keep=e.keep===index;
+  const ease=e.keep==='ease/'+index,less=e.keep==='less/'+index;
+  const skip=a?.stop&&!done;
+  const waiting=skip&&!a.hard&&!e.ended&&index===count&&prior&&TrainingRules.rir(prior)===null&&+prior.reps>0&&(!e.grip||e.grip==='反手')&&!prior.quality?.includes('减速');
+  const manual=e.manualIndex===index&&!a?.hard;
+  const canLog=index<=60&&(!stop||manual);
+  const complete=canLog?btn('completeSet','✓ '+(manual?'补记':'完成')+'第 '+index+' 组','btn',detail+'/'+index):'';
+  let controls='',body='';
+  if(!stop){
+    body='<div class="target-line"><strong>'+esc(presetText(e,preset))+'</strong>'+(a?'<span>目标余力 '+a.goal+' 次</span>':'')+'</div>';
+    if(a&&prior){
+      const lighter=lighterLoad(e,a),assisted=activeRule(e)==='chin';
+      controls=btn('liftAuto',keep||ease||less?'采用推荐':'✓ 已采用推荐','lift-pill'+(keep||ease||less?'':' on'));
+      if(+a.reps>1)controls+=btn('liftLess','少做 1 次','lift-pill'+(less?' on':''));
+      if(lighter!==null)controls+=btn('liftEase',assisted?'辅助 '+lighter+' 档':'降至 '+lighter+' kg','lift-pill'+(ease?' on':''));
+      if(+prior.load!==+a.load&&Number(prior.load)>0&&TrainingRules.rir(prior)!==0&&prior.quality!=='明显减速')controls+=btn('liftKeep','维持 '+esc(prior.load)+' '+esc(e.unit),'lift-pill'+(keep?' on':''));
+      controls+=btn('liftEnd','结束动作','lift-pill');
+    }
+  }
+  if(stop&&!a?.hard&&index<=60)controls=e.ended?btn('liftContinue','撤销结束','tiny'):btn('liftManual',done?'＋ 补记额外一组':'补记实际完成的组','tiny');
+  if(waiting)controls=btn('expandSet','补填第 '+prior.index+' 组余力','tiny',String(prior.index))+controls;
+  if(manual)controls=btn('cancelExtra','取消补记','tiny');
+  const s=canLog?pendingSet(e,index):null;
+  const fields=s?'<div class="pending-fields">'+setFields(e,s,'exercises.'+detail+'.pending.')+
+    '<p id="qualityAlert" class="lift-why danger" role="status"'+(['疼痛','动作变形'].includes(s.quality)?'':' hidden')+'>请停止这个动作，只记录实际完成的次数。</p></div>':'';
+  const tips=[index===1&&t?.review,t?.note].filter(Boolean).map(x=>'<p>'+esc(x)+'</p>').join('');
+  const heading=manual?'补记第 '+index+' 组':waiting?'补填余力后判断末组':stop?(done?'计划组已完成':e.ended?'动作已结束':'建议结束动作'):(a&&prior?'下一组建议 · ':'')+'第 '+index+' 组';
+  return '<div class="headrow"><h2 class="exercise-heading">'+exerciseMark(e.name)+heading+'</h2><span class="tag">已记 '+e.sets.length+(count?' / '+count:'')+' 组</span></div>'+
+    body+(a?'<div class="lift-why'+(a.hard?' danger':'')+'">'+esc(keep?'已手动维持重量，次数可按实际情况修改。':ease||less?'已调整下一组，原推荐为 '+a.load+' '+e.unit+' × '+a.reps+' 次。':a.why)+'</div>':'')+
+    (controls?'<div class="lift-switch">'+controls+'</div>':'')+
+    fields+'<div class="actions">'+(canLog?complete:nextAction())+'</div>'+
+    (tips?'<details class="lift-note"><summary>训练提示与计划依据</summary>'+tips+'</details>':'');
+}
+function refreshSuggestion(e){
+  for(const b of document.querySelectorAll('[data-act="liftRir"]')){
+    const [i,v]=b.dataset.id.split('/').map(Number);
+    highlightChoice(b,TrainingRules.rir(e.sets.find(x=>x.index===i))===v);
+  }
+  if(suggestion(e)?.hard&&String(draft.restTimer?.exercise)===detail)delete draft.restTimer;
+  if(!activeRule(e)||draft.rev)return;
+  const last=e.sets.find(s=>s.index===nextIndex(e)-1);
+  if(last&&!last.manualRest){
+    const k=activeRule(e),r=TrainingRules.rir(last);
+    const normal=TrainingRules.next(draft.target,targetFor(e),{...e,ended:false},last.index);
+    if(normal?.rest){
+      let seconds=normal.rest;
+      if(r!==null&&r<=1||last.quality==='明显减速')seconds=k==='chin'||k==='speed'?240:300;
+      last.restSeconds=String(seconds);
+      const restInput=document.querySelector('[data-bind="exercises.'+detail+'.sets.'+e.sets.indexOf(last)+'.restSeconds"]');
+      if(restInput)restInput.value=restMinutes(seconds);
+    }
+  }
+  const panel=$('liftPanel');
+  if(panel)panel.innerHTML=setPanel(e);
+  if($('restClock'))$('restClock').textContent=timeRemaining();
+}
+function pickLift(id,quality){
+  const [i,v]=id.split('/').map(Number),e=draft.exercises[detail],s=e.sets.find(t=>t.index===i);
+  if(!s){
+    if(i!==nextIndex(e))return;
+    const pending=pendingEdits(e,i);
+    if(quality)pending.quality=TrainingRules.qualities[v];
+    else{
+      pending.rir=TrainingRules.rir(pending)===v?'':String(v);
+      $('q-rir').value=pending.rir;
+    }
+    updatePending(e);persistDraft();return;
+  }
+  if(quality)s.quality=TrainingRules.qualities[v];
+  else s.rir=TrainingRules.rir(s)===v?'':String(v);
+  delete e.keep;refreshSuggestion(e);persistDraft();render();
+}
+function liftChange(action){
+  const e=draft.exercises[detail],i=nextIndex(e);
+  delete e.keep;
+  if(['keep','auto','less','ease'].includes(action)&&e.pending){
+    delete e.pending.load;delete e.pending.reps;
+  }
+  if(action==='keep')e.keep=i;
+  if(action==='less'||action==='ease')e.keep=action+'/'+i;
+  if(action==='end')e.ended=true;
+  if(action==='resume')delete e.ended;
+  if(action==='manual'&&validInputs()&&!suggestion(e)?.hard){
+    e.manualIndex=i;
+    e.pending={index:i,load:'',reps:''};
+  }
+  persistDraft();render();
+  if(action==='manual')showQuickSheet();
+}
+Object.assign(actions,{
+ closeSetEdit:()=>{if(validInputs()){draft.expandedSet=0;persistDraft();render();showQuickSheet()}},
+ cancelExtra:()=>{const e=draft.exercises[detail];delete e.manualIndex;delete e.pending;persistDraft();render()},
+ setStep,liftLess:()=>liftChange('less'),liftEase:()=>liftChange('ease'),
+ liftRir:id=>pickLift(id,false),liftQuality:id=>pickLift(id,true),liftKeep:()=>liftChange('keep'),
+ liftAuto:()=>liftChange('auto'),liftEnd:()=>liftChange('end'),liftContinue:()=>liftChange('resume'),liftManual:()=>liftChange('manual')
+});
 function recordView() {
   if(detail==='' || !draft.exercises[detail])return overviewRecords();
-  const e=draft.exercises[detail],target=targetFor(e),index=nextIndex(e),count=target?.targets.length??0;
-  const preset=setPreset(e,index);
-  const plannedDone=count>0 && index>count;
-  const remaining=draft.exercises.map((other,i)=>({other,i})).filter(({other,i})=>i!==Number(detail) && (!other.sets.length || nextIndex(other)<=(targetFor(other)?.targets.length??0)));
-  const next=(remaining.find(item=>item.i>Number(detail))??remaining[0])?.i??-1;
-  const advance=next<0?(draft.target?.cardio?btn('openCardio','下一项 · '+esc(cardioTarget(draft).name),'btn'):btn('saveSession','结束并保存训练','btn')):btn('workExercise','下一个动作 · '+esc(draft.exercises[next].name),'btn',String(next));
-  const complete=index<=60?btn('completeSet',plannedDone?'＋ 完成额外第 '+index+' 组':'✓ 完成第 '+index+' 组',plannedDone?'ghost':'btn',detail+'/'+index):'';
+  const e=draft.exercises[detail],target=targetFor(e),plannedDone=finishedExercise(e);
   const sorted=e.sets.map((s,i)=>({s,i})).sort((a,b)=>b.s.index-a.s.index);
+  const open=sorted.find(({s})=>s.index===draft.expandedSet);
+  const saved=sorted.filter(row=>row!==open);
+  const next=draft.exercises.findIndex((x,i)=>i>+detail&&!finishedExercise(x));
   return heading(draft.name+(e.name.includes('热身')?' · 热身组':target?' · 正式组':''),e.name.replace(/^热身 · /,''),btn('recordOverview','计划总览','ghost'))+
-    '<section class="card current-set"><div class="headrow"><h2 class="exercise-heading">'+exerciseMark(e.name)+(plannedDone?'计划组已完成':'第 '+index+' 组')+'</h2><span class="tag">已记 '+e.sets.length+(count?' / '+count:'')+' 组</span></div>'+
-    (!plannedDone?'<p class="set-target">'+esc(presetText(e,preset))+'</p><p class="sub">组后休息 '+restMinutes(preset.restSeconds)+' MIN</p>':'')+
-    (target?.note?'<p class="sub">'+esc(target.note)+'</p>':'')+
-    '<div class="actions">'+(plannedDone?advance+complete:complete)+'</div><p id="restClock" class="rest-clock">'+timeRemaining()+'</p>'+
-    (restHost && !draft.rev && draft.date===today()?'<details id="restControls">'+restControls()+'</details>':'')+'</section>'+
-    '<section class="card section"><div class="headrow"><h2>已完成的组</h2><small>修改会自动存入草稿</small></div>'+
-    (sorted.map(({s,i})=>setCard(e,s,i)).join('')||'<p class="empty">做完一组后点上方按钮，该组的记录会在这里展开。</p>')+'</section>'+
+    '<div class="set-workspace editing">'+
+    (open?setCard(e,open.s,open.i):
+    '<section class="card current-set quick-sheet"><div class="headrow set-context"><small>'+esc(e.name.replace(/^热身 · /,''))+'</small><span id="restClock" class="rest-clock">'+timeRemaining()+'</span></div>'+
+    '<div id="liftPanel">'+setPanel(e)+'</div>'+
+    (restHost && !draft.rev && draft.date===today()?'<details id="restControls">'+restControls()+'</details>':'')+'</section>')+
+    '</div>'+
+    (saved.length?'<section class="card section"><div class="headrow"><h2>已完成组</h2><small>点开修改</small></div>'+
+    saved.map(({s,i})=>setCard(e,s,i)).join('')+'</section>':'')+
     '<div class="actions">'+(!plannedDone && next>=0?btn('workExercise','切换到下一动作','ghost',String(next)):'')+btn('recordOverview','训练汇总','ghost')+(draft.rev?'':btn('pauseWorkout','暂停，稍后继续','ghost'))+'</div>'+
+    (activeRule(e)==='chin'?'<div class="card section fields">'+field('实际握法',select('exercises.'+detail+'.grip',e.grip||'反手',['反手','正手','对握','混合'].map(x=>[x,x])))+'</div>':'')+
     '<details class="card section"><summary>器械标识'+(e.machine?' · '+esc(e.machine):'（可选）')+'</summary>'+field('器械名称',input('exercises.'+detail+'.machine',e.machine,'text','maxlength="100"'))+'</details>';
 }
 let lastCompletion=0;
@@ -249,21 +446,28 @@ Object.assign(actions,{
   completeSet:id=>{
     const [ex,group]=id.split('/').map(Number);
     const e=draft.exercises[ex];
-    if(!e || String(ex)!==detail || nextIndex(e)!==group || group>60 || !validInputs())return;
+    if(!e || String(ex)!==detail || nextIndex(e)!==group || group>60 || draft.expandedSet || !validInputs())return;
     const now=Date.now();
     if(now-lastCompletion<400)return;
     lastCompletion=now;
-    e.sets.push(setPreset(e,group));
-    draft.expandedSet=group;draft.restTimer={exercise:ex,index:group,start:now};
+    const advice=suggestion(e,group);
+    if(advice?.hard||advice?.stop&&e.manualIndex!==group)return;
+    const s=pendingSet(e,group);
+    e.sets.push(s);
+    delete e.pending;delete e.manualIndex;delete e.keep;
+    draft.expandedSet=0;
+    if(!draft.rev){
+      if(['疼痛','动作变形'].includes(s.quality)||suggestion(e)?.hard)delete draft.restTimer;
+      else draft.restTimer={exercise:ex,index:group,start:now};
+    }
     persistDraft();render();
-    $('view').querySelector('.set-sheet')?.scrollIntoView({block:'nearest'});
+    showQuickSheet();
   },
-  expandSet:id=>{draft.expandedSet=Number(id);persistDraft();render()},
+  expandSet:id=>{draft.expandedSet=Number(id);persistDraft();render();showQuickSheet()},
   removeLoggedSet:id=>{
     const e=draft.exercises[detail],index=Number(id);
-    e.sets=e.sets.filter(s=>s.index!==index);
+    delete e.ended;delete e.keep;e.sets=e.sets.filter(s=>s.index!==index);
     if(String(draft.restTimer?.exercise)===detail && draft.restTimer.index===index)delete draft.restTimer;
-    draft.expandedSet=e.sets.at(-1)?.index??0;persistDraft();render();
+    draft.expandedSet=0;delete e.pending;delete e.manualIndex;persistDraft();render();
   }
 });
-

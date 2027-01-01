@@ -75,18 +75,28 @@ function normalizeCardioSettings(c){
     normalizeCardioSettings(a);
   }
 }
+function adaptiveSelector(p,e,k){
+ const o=TrainingRules.option(p,e);
+ if(!o)return '';
+ const step=o.key==='chin'?'辅助每次变化 10 档':'重量每次变化 5 kg';
+ return field('逐组调整 · '+o.label,select(k+'adaptive',e.adaptive||'',[['','按自己的计划记录'],[o.key,'动态调整 · '+o.groups+' 组＋1 组可选']])+
+ '<small>开启时请填 '+o.groups+' 行重量和次数，末组可自动补齐。'+step+'，请确认器械适用。</small>',true);
+}
 function editorView(){const p=editPlan;return heading('PLAN EDITOR',p.rev?'修改计划':'新建计划',btn('nav','返回计划','ghost','plan'))+
  '<section class="card"><div class="fields">'+field('计划名称',input('name',p.name,'text','maxlength="90"'))+field('本次重点',input('focus',p.focus,'text','maxlength="120"'))+
  field('进阶条件或备注',area('note',p.note),true)+cardioEditor(p.cardio)+'</div></section>'+
  p.exercises.map((e,i)=>{const k='exercises.'+i+'.';return '<section class="card"><div class="headrow"><h2>动作 '+(i+1)+'</h2>'+btn('removeEx','移除动作','tiny danger',String(i))+'</div><div class="fields">'+
  field('动作名称',input(k+'name',e.name,'text','maxlength="90"'))+field('重量单位',select(k+'unit',e.unit,units.map(s=>[s,s])))+
- field('逐组目标（每行一组，格式为 重量 × '+(countUnit(e)==='秒'?'秒数':countLabel(e))+'）',area(k+'lines',e.lines),true)+
+ adaptiveSelector(p,e,k)+field('逐组目标（每行一组，格式为 重量 × '+(countUnit(e)==='秒'?'秒数':countLabel(e))+'）',area(k+'lines',e.lines),true)+
  field('组间休息',input(k+'rest',e.rest,'text','maxlength="100"'))+field('动作提示',input(k+'note',e.note,'text','maxlength="4000"'))+'</div></section>'}).join('')+
  '<div class="actions">'+(p.id==='rest'?'':btn('openLibrary','＋ 从动作库添加','ghost'))+btn('savePlan','保存计划','btn')+'</div>';
 }
 function bind(e){const path=e.target.dataset.bind;if(!path)return;const obj=page==='record'?draft:page==='editor'?editPlan:null;if(!obj)return;
  const keys=path.split('.');let target=obj;for(const k of keys.slice(0,-1))target=target[k];const value=e.target.value;
- target[keys.at(-1)]=e.target.hasAttribute('data-rest-minutes') && value!==''?String(Math.round(Number(value)*60)):value;
+ const updated=e.target.hasAttribute('data-rest-minutes') && value!==''?String(Math.round(Number(value)*60)):value;
+ // Blurring a number field fires change before the next button click. Keep the button in place.
+ if(e.type==='change' && e.target.closest('.quick-sheet') && target[keys.at(-1)]===updated)return;
+ target[keys.at(-1)]=updated;
  if(path.startsWith('cardio.')){
    if(path==='cardio.name' && e.type==='change' && page==='editor'){
      if(isElliptical(obj.cardio)!==!!document.querySelector('[data-bind="cardio.resistance"]'))render();
@@ -96,7 +106,18 @@ function bind(e){const path=e.target.dataset.bind;if(!path)return;const obj=page
      if(entry)el.textContent=cardioPhase(entry);
    }
  }
- if(page==='record')persistDraft();
+ if(page==='record'){
+   if(path.startsWith('exercises.') && draft.exercises[detail]){
+     const ex=draft.exercises[detail];
+     if(path.endsWith('.restSeconds'))target.manualRest=true;
+     if(path.includes('.pending.')){
+       updatePending(ex);persistDraft();return;
+     }
+     if(path.endsWith('.rir')||path.endsWith('.reps')||path.endsWith('.load'))delete ex.keep;
+     refreshSuggestion(ex);
+   }
+   persistDraft();
+ }
 }
 document.addEventListener('input',bind);document.addEventListener('change',bind);
 function validInputs(){for(const el of $('view').querySelectorAll('input,select,textarea'))if(!el.reportValidity())return false;return true}
@@ -109,7 +130,7 @@ Object.assign(actions,{
 async function saveTraining(confirmed){
    if(!validInputs())return;
    if(!confirmed && !draft.rev && draft.target){
-     const missing=draft.exercises.some(e=>targetFor(e) && e.sets.length<targetFor(e).targets.length);
+     const missing=draft.exercises.some(e=>targetFor(e) && !finishedExercise(e));
      if(missing || (draft.target.cardio && !draft.cardio)){
        dialog('<div class="headrow"><h2>还有未记录的训练</h2>'+btn('close','返回','tiny')+'</div><p>暂停会保留组数和日程。按实际结束会保存已做内容，进入下一练。</p><div class="actions">'+btn('pauseWorkout','暂停并保留进度','btn')+btn('finishPartial','按实际结束','ghost')+'</div>');
        return;
@@ -122,8 +143,10 @@ async function saveTraining(confirmed){
    normalizeCardioSettings(v.cardio);
    if(v.cardio && (!Number.isInteger(+v.cardio.minutes)||+v.cardio.minutes<1||+v.cardio.minutes>600))throw Error('请填写有氧实际时长（1–600 MIN）。');
    for(const [i,e] of v.exercises.entries()){
+     delete e.keep;delete e.ended;delete e.pending;delete e.manualIndex;
      e.sets.sort((a,b)=>a.index-b.index);
      for(const s of e.sets){
+       delete s.manualRest;
        const optional=(x,max,integer=false)=>x==='' || x==null || (Number.isFinite(Number(x)) && +x>=0 && +x<=max && (!integer||Number.isInteger(+x)));
        if(s.reps==null || s.reps==='' || !optional(s.reps,1000,true) || !optional(s.load,2000) || !optional(s.rir,20) || !optional(s.restSeconds,3600,true)){
          openExercise(i);draft.expandedSet=s.index;persistDraft();render();throw Error('请核对「'+e.name+'」第 '+s.index+' 组的数字，或删除这组。');
@@ -144,10 +167,16 @@ Object.assign(actions,{
    if(!v.cardio.name.trim()){if(v.cardio.minutes||v.cardio.details.trim()||v.cardio.inclinePct!=null||v.cardio.speedKmh!=null||v.cardio.alternative)throw Error('请填写有氧项目名称。');delete v.cardio}
    else if(!Number.isInteger(+v.cardio.minutes)||+v.cardio.minutes<1||+v.cardio.minutes>600)throw Error('请填写有氧目标时长（1–600 MIN）。');
    for(const e of v.exercises){if(!e.name.trim())throw Error('请填写动作名称。');const lines=e.lines.split(/\r?\n/).map(s=>s.trim()).filter(Boolean);if(!lines.length)throw Error('请填写「'+e.name+'」的逐组目标。');
-   e.targets=lines.map(l=>{const m=l.match(/^(.*?)\s*[×xX*]\s*(.+)$/);if(!m)throw Error('「'+e.name+'」的目标请写成 50 × 8，每行一组。');return {load:['—','-'].includes(m[1].trim())?'':m[1].trim(),reps:m[2].trim()}});delete e.lines}
+   e.targets=lines.map(l=>{const m=l.match(/^(.*?)\s*[×xX*]\s*(.+)$/);if(!m)throw Error('「'+e.name+'」的目标请写成 50 × 8，每行一组。');return {load:['—','-'].includes(m[1].trim())?'':m[1].trim(),reps:m[2].trim()}});delete e.lines;delete e.review;
+   const option=TrainingRules.option(v,e);
+   if(!e.adaptive)delete e.adaptive;
+   if(e.adaptive&&e.adaptive===option?.key&&e.targets.length===option.groups)e.targets.push({...e.targets.at(-1)});
+   if(e.adaptive&&!TrainingRules.mode(v,e)){
+     if(!confirm('「'+e.name+'」的名称、单位、组数或目标格式已变化。保存后这个动作会改用普通记录，继续吗？'))return;
+     delete e.adaptive;
+   }}
    const last=lastSessionFor(S.sessions,v.id,today());
    if(last){v.basedOn=last.id;v.basedOnRev=last.rev||0}
    await api('save',{kind:'plan',value:v,rev:v.rev});await getState();editPlan=null;move('plan',v.id);toast('训练计划已保存');
  }
 });
-

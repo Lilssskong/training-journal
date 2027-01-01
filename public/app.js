@@ -39,7 +39,9 @@ function exerciseListCopy(e,t){
   }
   return '<span class="grow"><strong>'+esc(name)+'</strong><small>'+summary+'</small></span>';
 }
-function targetSummary(e){return e.targets.every(t=>t.load===e.targets[0].load)?(e.targets[0].load?esc(e.targets[0].load)+' '+esc(e.unit):blankLoad(e))+' · '+e.targets.map(t=>esc(t.reps)).join(' / ')+' '+countUnit(e):e.targets.map(t=>labelTarget(e,t)).join('，')}
+function targetSummary(e){
+  if(e.adaptive&&e.targets.length>1)return targetSummary({...e,adaptive:null,targets:e.targets.slice(0,-1)})+' · 末组动态';
+  return e.targets.every(t=>t.load===e.targets[0].load)?(e.targets[0].load?esc(e.targets[0].load)+' '+esc(e.unit):blankLoad(e))+' · '+e.targets.map(t=>esc(t.reps)).join(' / ')+' '+countUnit(e):e.targets.map(t=>labelTarget(e,t)).join('，')}
 const heading=(tag,title,right='')=>'<div class="heading"><div><span class="kicker">'+esc(tag)+'</span><h1>'+esc(title)+'</h1></div>'+right+'</div>';
 function scheduleSelect(slot){
   return '<select id="schedulePlan"><option value="">请选择方案</option>'+S.plans.map(p=>'<option value="'+esc(p.id)+'" '+(p.id===slot?.planId?'selected':'')+'>'+esc(p.name)+'</option>').join('')+'</select>';
@@ -59,6 +61,7 @@ function chrome(){
 }
 function readDraft(){try{return JSON.parse(localStorage.getItem('training.draft.v1'))}catch{return null}}
 function sessionRow(s){const sets=s.exercises.reduce((n,e)=>n+e.sets.length,0);return '<button class="listrow historyrow" data-act="session" data-id="'+esc(s.id)+'">'+disc(s.planId)+'<span class="grow"><strong>'+esc(s.name)+'</strong><small>'+s.exercises.length+' 个动作 · '+sets+' 组'+(s.cardio?' · 有氧 '+esc(s.cardio.minutes)+' MIN':'')+(s.pending?' · 待同步':'')+'</small></span><span class="date">'+esc(s.date.slice(5))+'</span><span class="arrow">›</span></button>'}
+function reviewLine(p){const msg=p?.exercises?.find(e=>e.adaptive)?.review;return msg?'<p class="lift-why">'+esc(msg)+'</p>':''}
 function lastWorkoutPanel(p,day=today()){
   const last=lastSessionFor(S.sessions,p.id,day);
   if(!last)return '';
@@ -93,7 +96,7 @@ function home(){
   (d&&!saved?'<div class="note row"><span>本设备有未提交的记录 · '+esc(d.name)+'</span>'+btn('resume','继续填写 →','link')+'</div>':'')+
   dailyShareEntry()+morningWeightCard()+
   (p?'<div class="dashboard"><section class="card"><div class="headrow"><h2>本次训练目标</h2>'+(saved&&!saved.target?btn('resume','继续填写','tiny'):btn('planDetail','查看计划 →','tiny',p.id))+'</div>'+
-    (p.exercises.map((e,i)=>'<button type="button" class="listrow historyrow" data-act="homeExercise" data-id="'+i+'">'+exerciseMark(e.name)+exerciseListCopy(e,e)+'<span class="tag">'+e.targets.length+' 组</span><span>›</span></button>').join('')+cardioSummary(p.cardio)||'<p class="empty">记录恢复情况和身体感受。</p>')+
+    (p.exercises.map((e,i)=>'<button type="button" class="listrow historyrow" data-act="homeExercise" data-id="'+i+'">'+exerciseMark(e.name)+exerciseListCopy(e,e)+'<span class="tag">'+(e.adaptive?(e.targets.length-1)+'＋1':e.targets.length)+' 组</span><span>›</span></button>').join('')+cardioSummary(p.cardio)||'<p class="empty">记录恢复情况和身体感受。</p>')+
   lastWorkoutPanel(p)+'</section>'+monthCalendar(true)+'</div>':monthCalendar(true))+
   '<section class="card section"><div class="headrow"><h2>最近记录</h2>'+btn('nav','全部历史 →','tiny','history')+'</div>'+(sessions.length?monthEntries(sessions.slice(0,3)):'<p class="empty">还没有训练记录。</p>')+'</section>';
 }
@@ -208,7 +211,7 @@ function alternatePlanCard(p){
 }
 function plansView(){
  if(detail){const p=planBy(detail);return heading('TRAINING PLAN',p.name,btn('nav','返回计划','ghost','plan'))+
- '<section class="card"><h2>'+esc(p.focus)+'</h2><p class="note">'+esc(p.note)+'</p>'+lastWorkoutPanel(p)+p.exercises.map((e,i)=>'<div class="planrow">'+exerciseMark(e.name)+'<div><h3>'+esc(e.name)+'</h3><p>'+targetSummary(e)+'</p><small>'+esc([e.rest?'组间休息 '+e.rest:'',e.note].filter(Boolean).join(' · '))+'</small></div></div>').join('')+cardioSummary(p.cardio)+'<div class="actions">'+btn('start','记录这次训练','btn',p.id)+btn('edit','修改计划','ghost',p.id)+'</div></section>'+alternatePlanCard(p)}
+ '<section class="card"><h2>'+esc(p.focus)+'</h2>'+reviewLine(p)+'<p class="note">'+esc(p.note)+'</p>'+lastWorkoutPanel(p)+p.exercises.map((e,i)=>'<div class="planrow">'+exerciseMark(e.name)+'<div><h3>'+esc(e.name)+'</h3><p>'+targetSummary(e)+'</p><small>'+esc([e.rest?'组间休息 '+e.rest:'',e.note].filter(Boolean).join(' · '))+'</small></div></div>').join('')+cardioSummary(p.cardio)+'<div class="actions">'+btn('start','记录这次训练','btn',p.id)+btn('edit','修改计划','ghost',p.id)+'</div></section>'+alternatePlanCard(p)}
  const assigned=S.schedule.find(v=>v.id===chosenDate);displayedSlot=assigned;displayedScheduleRev=assigned?.rev||0;scheduleDirty=false;
  return heading('PROGRAM','训练计划',btn('newPlan',icon('plus')+'新建计划','btn'))+
  '<section class="card"><div class="headrow"><h2>按日期安排</h2><span class="tag">'+(assigned?'已安排':'待选择')+'</span></div><div class="toolbar">'+field('训练日期','<input id="scheduleDate" type="date" value="'+chosenDate+'">')+field('当天计划',scheduleSelect(assigned))+btn('schedule','保存安排','btn')+(chosenDate<=today()?btn('startDate','按此记录','ghost'):'')+'</div>'+
@@ -250,11 +253,11 @@ function monthEntries(rows){
 function recordedExercise(e,open){
   const rows=e.sets.map(set=>{
     const load=set.load==null||set.load===''?(blankLoad(e,'—')):set.load;
-    return `<tr><th scope="row">${esc(set.index)}</th><td>${esc(load)}</td><td>${esc(set.reps??'—')}</td>
+    return `<tr><th scope="row">${esc(set.index)}${set.quality?'<small>'+esc(set.quality)+'</small>':''}</th><td>${esc(load)}</td><td>${esc(set.reps??'—')}</td>
       <td>${esc(set.rir==null||set.rir===''?'—':set.rir)}</td><td>${esc(restMinutes(set.restSeconds)||'—')}</td></tr>`;
   }).join('');
   return `<details class="exercise-log" ${open?'open':''}><summary>${exerciseMark(e.name)}
-    <span class="entry-copy"><strong>${esc(e.name)}</strong>${e.machine?'<small>'+esc(e.machine)+'</small>':''}</span>
+    <span class="entry-copy"><strong>${esc(e.name)}${e.grip?' · '+esc(e.grip):''}</strong>${e.machine?'<small>'+esc(e.machine)+'</small>':''}</span>
     <small>${e.sets.length} 组</small><span class="expander" aria-hidden="true">⌄</span></summary>
     ${rows?`<table class="set-table" aria-label="${esc(e.name)}逐组实绩"><thead><tr><th scope="col">组</th><th scope="col">重量<small>${esc(loadUnit(e))}</small></th><th scope="col">${countLabel(e)}<small>${countUnit(e)}</small></th><th scope="col">余力<small>次</small></th><th scope="col">休息<small>MIN</small></th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="empty">没有逐组记录</p>'}</details>`;
 }
@@ -263,9 +266,12 @@ function sessionDetail(s){
   const fields=Object.entries(feedbackLabels).filter(([key])=>String(feedback[key]??'').trim());
   const first=s.exercises.findIndex(e=>e.sets.length>0&&!e.name.includes('热身'));
   const target=s.target;
+  const pastReview=TrainingRules.sessionReview(s,S.sessions);
   return heading(s.date,s.name,btn('nav','返回历史','ghost','history'))+
     dailyShareEntry(s.date)+
-    `<section class="card journal-detail"><div class="session-bar">${disc(s.planId)}<strong>${esc(sessionFacts(s))}</strong>${btn('editSession','编辑记录','tiny',s.id)}</div>
+    (lastSessionFor(S.sessions,s.planId,today())?.id===s.id&&planBy(s.planId)?.exercises.some(e=>e.adaptive)?
+    '<section class="card section"><h3>下一练建议</h3><p>'+esc(planBy(s.planId).focus)+'</p>'+reviewLine(planBy(s.planId))+btn('planDetail','查看下次计划','tiny',s.planId)+'</section>':'')+
+    `<section class="card journal-detail">${pastReview&&lastSessionFor(S.sessions,s.planId,today())?.id!==s.id?'<p class="lift-why">'+esc(pastReview)+'</p>':''}<div class="session-bar">${disc(s.planId)}<strong>${esc(sessionFacts(s))}</strong>${btn('editSession','编辑记录','tiny',s.id)}</div>
     ${s.exercises.map((e,i)=>recordedExercise(e,i===(first>=0?first:0))).join('')}
     ${cardioSummary(s.cardio,'已记录有氧')}</section>
     <section class="card section"><h2>训练反馈</h2>${fields.length?`<dl class="feedback-grid">${fields.map(([key,label])=>'<div><dt>'+esc(label)+'</dt><dd>'+esc(feedback[key])+'</dd></div>').join('')}</dl>`:'<p class="empty">未记录身体反馈</p>'}
@@ -315,4 +321,3 @@ async function boot(){
  catch(e){$('view').innerHTML='<section class="card"><h1>连接训练手记</h1><p class="sub">'+esc(e.message)+'</p>'+(isAndroidApp?btn('scanNative','扫码配对','btn'):'')+'</section>'}
 }
 window.addEventListener('focus',refresh);setInterval(refresh,12000);
-

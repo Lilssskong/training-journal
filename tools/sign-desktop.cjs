@@ -6,10 +6,16 @@ const [output,...prior]=process.argv.slice(2);
 if(!output||!prior.length)throw Error('Supply output directory and previous official build directories');
 const root=path.resolve(__dirname,'..'),get=(d,f)=>fs.readFileSync(path.join(d,f));
 const previous={launcher:hash(get(root,'start.ps1')),files:{}};
+// Carry forward only hashes verified by the same release key.
+const inherited=prior.filter(d=>fs.existsSync(path.join(d,'desktop-update.json'))).map(d=>{
+  const m=verify(get(d,'desktop-update.json'));
+  return unpack(m,get(d,'desktop-files.json'));
+});
 const content={};
 for(const file of files){
   content[file]=get(root,file).toString('base64');
-  previous.files[file]=[...new Set(prior.filter(d=>fs.existsSync(path.join(d,file))).map(d=>hash(get(d,file))))];
+  previous.files[file]=[...new Set([...prior.filter(d=>fs.existsSync(path.join(d,file))).map(d=>hash(get(d,file))),
+    ...inherited.flatMap(x=>[hash(x.data[file]),...x.previous.files[file]])])];
 }
 const pack=Buffer.from(JSON.stringify({content,previous}));
 const version=require('../package.json').version;

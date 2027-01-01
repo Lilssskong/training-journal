@@ -1,4 +1,5 @@
 'use strict';
+const reportRules=typeof module!=='undefined'?require('./planner').TrainingRules:TrainingRules;
 function restMinutes(seconds){
   if(seconds==null || seconds==='')return '';
   return String(Number((Number(seconds)/60).toFixed(2)));
@@ -6,7 +7,7 @@ function restMinutes(seconds){
 function setRecoveryText(set){
   const rir=set.rir==null || set.rir===''?'未评估':set.rir+' 次';
   const minutes=restMinutes(set.restSeconds);
-  return '余力 '+rir+' · 休息 '+(minutes===''?'未记录':minutes+' MIN');
+  return '余力 '+rir+' · 休息 '+(minutes===''?'未记录':minutes+' MIN')+(set.quality?' · '+set.quality:'');
 }
 // Band exercises share the no-added-weight storage format with bodyweight exercises.
 function usesBand(e){return e.unit==='自重' && e.name.includes('弹力带')}
@@ -74,9 +75,10 @@ function buildReport(state,from,to,background){
  const targets=e=>e.targets.map(t=>(t.load?t.load+' '+e.unit:blankLoad(e))+' × '+t.reps+' '+countUnit(e)).join(' / ');
  for(const s of sessions){
    out.push('',s.date+'　'+s.name);
+   const review=reportRules.sessionReview(s,state.sessions);if(review)out.push('动态进度 '+review);
    if(s.target){out.push('当次计划：'+s.target.focus);for(const e of s.target.exercises)out.push('  目标 '+e.name+'：'+targets(e)+(e.rest?'；休息 '+e.rest:''));}
    else out.push('当次计划快照未记录。');
-   for(const e of s.exercises){out.push('实绩 '+e.name+(e.machine?'（器械：'+e.machine+'）':'')+'：'+e.sets.map(g=>'第'+g.index+'组 '+(g.load!==''?g.load+' '+e.unit:blankLoad(e,'重量未记'))+' × '+g.reps+' '+countUnit(e)+'，'+setRecoveryText(g)).join(' / ')+'，合计 '+e.sets.reduce((n,g)=>n+g.reps,0)+' '+countUnit(e)+'。')}
+   for(const e of s.exercises){out.push('实绩 '+e.name+(e.grip?' · '+e.grip:'')+(e.machine?'（器械：'+e.machine+'）':'')+'：'+e.sets.map(g=>'第'+g.index+'组 '+(g.load!==''?g.load+' '+e.unit:blankLoad(e,'重量未记'))+' × '+g.reps+' '+countUnit(e)+'，'+setRecoveryText(g)).join(' / ')+'，合计 '+e.sets.reduce((n,g)=>n+g.reps,0)+' '+countUnit(e)+'。')}
    if(s.target?.cardio)out.push('计划有氧：'+cardioText(s.target.cardio));
    if(s.cardio)out.push('实绩有氧：'+cardioText(s.cardio));
    const feedback=feedbackText(s);
@@ -95,4 +97,3 @@ function buildReport(state,from,to,background){
  return out.join('\n');
 }
 if(typeof module!=='undefined')module.exports=buildReport;
-

@@ -211,3 +211,77 @@ dialog:has(.daily-preview){padding:14px;width:min(480px,94vw);overflow:hidden}
 .cardio-main{align-self:end;background:#edf4df;color:var(--green);font-weight:600;justify-content:center;padding:10px;border-radius:9px;min-height:44px}
 .cardio-note{overflow-wrap:anywhere}
 #cardio-record{scroll-margin-top:120px}
+.lift-why{margin:12px 0 8px;padding:10px 13px;border-radius:10px;background:#edf5e2;color:#2c513b;font-size:14px}
+.lift-why.danger{background:#ffebe3;color:#8e341c}
+.lift-switch,.lift-picks{display:flex;gap:6px;flex-wrap:wrap}
+.lift-input{display:grid;gap:7px;margin-top:14px}
+.lift-input small{margin-top:4px;font-weight:600}
+.lift-pill{flex:1 0 auto;min-height:40px;padding:7px 9px;border:1px solid #d2ded5;background:white;border-radius:9px;font-size:14px;font-weight:600}
+.lift-pill.on{background:var(--green);color:#fff;border-color:var(--green)}
+.lift-picks [data-act="liftQuality"]:last-child.on{background:#9f3726;border-color:#9f3726}
+.lift-note{margin-top:12px;font-size:14px;color:var(--muted)}
+.lift-note summary{cursor:pointer}
+.set-table th small{display:block;font-weight:400}
+
+.set-workspace.editing{display:grid;gap:12px;align-items:start;grid-template-columns:minmax(0,1fr)}
+.set-workspace.editing .card{margin:0;min-width:0;padding:14px;border-radius:16px}
+.card.quick-sheet{scroll-margin-top:8px;background:#fff}
+.quick-sheet header,.quick-sheet footer{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.quick-sheet header{margin-bottom:9px}
+.quick-sheet .rest-clock:not(:empty){margin:0;padding:5px 10px;background:#eaf5d8;font-weight:650;font-size:13px;border-radius:20px;flex-shrink:0}
+.quick-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 12px}
+.q-field label,.q-picks small{display:block;color:var(--muted);font-size:13px;font-weight:550;margin:0 0 3px}
+.q-step{display:grid;grid-template-columns:38px minmax(0,1fr) 38px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.q-step:focus-within{border-color:var(--green)}
+.quick-sheet input{width:100%;min-width:0;appearance:textfield;font-size:17px;font-weight:650;text-align:center;height:40px;padding:0 2px;border:0;border-radius:0}
+.quick-sheet input::-webkit-inner-spin-button,.quick-sheet input::-webkit-outer-spin-button{-webkit-appearance:none}
+.q-step button{font-size:20px;background:#f0f5ed;color:var(--green);font-weight:600;touch-action:manipulation}
+.q-step button:active{background:var(--lime)}
+.q-rir input{border:1px solid var(--line);border-radius:10px;height:42px}
+.q-rir input::placeholder{font-size:14px;font-weight:400}
+.q-picks{margin-top:8px}
+.quick-sheet .lift-picks{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:5px}
+.quick-sheet .lift-pill{padding:5px 1px;font-size:13px}
+.quick-sheet footer{margin-top:6px;font-size:12px;color:var(--muted)}
+.quick-sheet footer .tiny{font-size:13px;padding:5px 0 5px 10px}
+.editing .lift-switch .lift-pill{font-size:13px;padding:5px 7px}
+.editing .headrow{margin-bottom:4px}
+.editing .actions{margin-top:10px}
+.editing .btn[data-act="completeSet"]{width:100%}
+.editing .current-set .sub{margin-top:0;font-size:14px}
+.editing .lift-why{margin:8px 0;padding:8px 10px}
+.editing .lift-note{margin-top:7px}
+@media(min-width:980px){.set-workspace.editing{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}}
+@media(max-width:750px){
+ .heading:has(+.set-workspace){gap:8px}
+ .heading:has(+.set-workspace) h1{font-size:clamp(19px,5.6vw,26px);text-wrap:balance}
+ .editing .headrow h2{font-size:18px}
+}
+@media(max-width:365px){
+ .set-workspace.editing .card{padding:10px}
+ .quick-grid{column-gap:7px}
+ .q-step{grid-template-columns:32px minmax(0,1fr) 32px}
+ .quick-sheet .lift-pill{font-size:12px}
+ .quick-sheet .rest-clock:not(:empty){font-size:12px;padding:5px 6px}
+}
+@media(max-width:382px){
+ .editing .lift-switch{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .editing .lift-switch>:last-child:nth-child(odd){grid-column:1/-1}
+ .editing .headrow{gap:4px}
+ .editing .headrow .tag{white-space:nowrap}
+}
+@media(max-width:344px){
+ .editing .headrow h2{font-size:16px;gap:5px}
+ .editing .headrow .tag{font-size:11px;padding:3px 5px}
+}
+.set-workspace.editing{display:block;scroll-margin-top:8px;max-width:680px}
+.set-workspace .quick-sheet{background:#fff}
+.set-workspace .set-context{margin-bottom:5px}
+.set-context small{font-size:13px;font-weight:600}
+.target-line{display:flex;align-items:center;gap:5px 14px;flex-wrap:wrap}
+.target-line strong{font-size:21px;letter-spacing:-.02em}
+.target-line span{font-size:13px;color:var(--muted)}
+.pending-fields{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
+.quick-sheet [data-act="closeSetEdit"]{width:100%}
+.quick-sheet .lift-note p{margin:6px 0}
+.quick-sheet .lift-switch .lift-pill{min-height:38px}

@@ -87,7 +87,7 @@ function validate(kind,v) {
     check(dateOK(v.date) && idOK(v.planId) && (v.planId==='rest'?v.exercises.length===0:(v.exercises.length>0||v.cardio)));
     for(const e of v.exercises){
       check(named(e.name) && units.includes(e.unit) && string(e.machine,100) && Array.isArray(e.sets) && e.sets.length>0 && e.sets.length<=60);
-      for(const s of e.sets) check(optional(s.load,0,2000) && Number.isInteger(s.reps) && s.reps>=0 && s.reps<=1000 && optional(s.rir,0,20) && optional(s.restSeconds??'',0,3600) && Number.isInteger(s.index) && s.index>=1 && s.index<=60);
+      for(const s of e.sets) check((s.quality==null||['正常','明显减速','动作变形','疼痛'].includes(s.quality)) && optional(s.load,0,2000) && Number.isInteger(s.reps) && s.reps>=0 && s.reps<=1000 && optional(s.rir,0,20) && optional(s.restSeconds??'',0,3600) && Number.isInteger(s.index) && s.index>=1 && s.index<=60);
     }
     const f=v.feedback;
     check(f && optional(f.weight??'',1,500) && optional(f.minutes??'',1,1440) && ['shoulder','knee','back','hip','hipNext','condition'].every(k=>string(f[k]??'',500)));
@@ -218,4 +218,3 @@ server.listen(port,'0.0.0.0',()=>{
   console.log('Training log ready on port '+port);
   updater.start();
 });
-

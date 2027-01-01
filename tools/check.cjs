@@ -60,6 +60,24 @@ async function test(){
   assert.ok(!JSON.stringify(card).includes('private'));
   assert.throws(()=>sandbox.dailyCardData('2025-01-04'),/已保存/);
   console.log('PASS daily card, previous matching plan, assisted load, cardio, privacy and empty day');
+  const {TrainingRules:rules}=require('../public/planner');
+  for(const p of s.plans){
+    const ex=p.exercises.find(e=>rules.option(p,e));
+    if(!ex)continue;
+    const {key,groups}=rules.option(p,ex);
+    assert.equal(rules.mode(p,ex),null);
+    const t={...ex,adaptive:key,targets:Array.from({length:groups+1},()=>({load:'40',reps:'6'}))};
+    assert.equal(rules.mode(p,t),key);
+    const set={index:1,load:'40',reps:6,quality:'正常',rir:''};
+    const next=changes=>rules.next(p,t,{...ex,sets:[{...set,...changes}]},2);
+    assert.equal(rules.rir(set),null);
+    assert.equal(next({}).load,'40');
+    assert.ok(next({quality:'动作变形'}).hard&&next({quality:'疼痛'}).hard);
+    if(key==='press')assert.equal(next({rir:0}).load,'35');
+    if(key==='chin')assert.equal(next({rir:0}).load,'50');
+    if(key==='speed')assert.ok(next({quality:'明显减速'}).stop);
+    if(key==='squat')assert.ok(next({rir:0}).stop);
+  }
   const info=await request('/api/android-update');
   const apk=Buffer.from(await (await fetch(base+'/download/training-journal.apk')).arrayBuffer());
   assert.equal(apk.length,info.size);
